@@ -1,0 +1,1688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#0e1014">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>错题本 · 项目管理 + 收图到 Word（演示）</title>
+<style>
+:root{
+  --bg:#0e1014; --card:#151821; --card2:#11151c; --line:#232833; --line2:#1c2230;
+  --txt:#e9edf3; --mut:#9aa5b5; --dim:#7c8798;
+  --green:#4ade80; --cyan:#22d3ee; --red:#f87171; --amber:#fbbf24; --blue:#8ec5f0;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{background:#07090c;color:var(--txt);overscroll-behavior-y:none;
+  font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','HarmonyOS Sans SC','Microsoft YaHei',sans-serif;
+  -webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+input,select,textarea{font-family:inherit}
+
+/* ================= 外壳 ================= */
+.shell{display:flex;height:100dvh;max-width:460px;margin:0 auto;background:var(--bg);position:relative}
+.mainwrap{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.sidemask{position:fixed;inset:0;background:rgba(2,4,7,.6);z-index:44;display:none}
+.shell.sideopen .sidemask{display:block}
+
+/* 侧边栏（手机上是从左滑出的抽屉） */
+.side{position:fixed;top:0;bottom:0;left:0;width:272px;z-index:46;background:#0b0e13;
+  border-right:1px solid var(--line);padding:16px 14px;display:flex;flex-direction:column;gap:14px;
+  transform:translateX(-103%);transition:transform .26s cubic-bezier(.2,.85,.25,1);
+  overflow-y:auto;scrollbar-width:none}
+.side::-webkit-scrollbar{display:none}
+.shell.sideopen .side{transform:none;box-shadow:24px 0 60px rgba(0,0,0,.55)}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 2px 4px}
+.brand .logo{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#4ade80,#22d3ee);color:#06140d;font-size:17px;font-weight:800;flex:none}
+.brand .bn{font-size:15px;font-weight:800;letter-spacing:.3px}
+.brand .bs{font-size:10.5px;color:var(--mut);margin-top:2px}
+.brand .close{margin-left:auto;width:42px;height:42px;border-radius:11px;border:1px solid var(--line);
+  background:none;color:var(--mut);font-size:14px;cursor:pointer;flex:none}
+.side-sec{display:flex;flex-direction:column;gap:2px}
+.side-h{font-size:10.5px;color:var(--dim);letter-spacing:.6px;padding:6px 8px 4px}
+.fbtn{display:flex;align-items:center;gap:9px;width:100%;padding:11px 10px;border-radius:11px;border:none;
+  background:none;color:#b9c2d0;font-size:13px;cursor:pointer;text-align:left;min-height:44px}
+.fbtn:hover{background:#141922}
+.fbtn.on{background:#16221d;color:#8ef0bd;font-weight:700}
+.fbtn .fdot{width:8px;height:8px;border-radius:50%;flex:none;background:#4b5563}
+.fbtn .fc{margin-left:auto;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+.side-foot{margin-top:auto;font-size:11px;color:var(--dim);display:flex;align-items:center;gap:7px;
+  padding:10px 6px 2px;border-top:1px solid var(--line2)}
+
+/* ================= 顶栏 ================= */
+.appbar{display:flex;align-items:center;gap:10px;padding:10px 14px 4px;flex:none}
+.iconbtn{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+  color:var(--txt);font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:.15s;flex:none}
+.iconbtn:active{transform:scale(.94);background:#1b2129}
+.iconbtn.hide{display:none}
+.titles{flex:1;min-width:0}
+.titles .t{font-size:16px;font-weight:700;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.titles .s{font-size:11px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{font-size:10px;padding:3px 7px;border-radius:7px;background:#1c2a22;color:#8ee0ad;
+  border:1px solid #27503a;flex:none}
+.dot{width:8px;height:8px;border-radius:50%;background:#3a4150;flex:none}
+.dot.ok{background:#34d399;box-shadow:0 0 0 4px rgba(52,211,153,.14)}
+
+/* ================= 步骤条 ================= */
+.stepper{display:flex;padding:10px 14px 12px;flex:none}
+.stepper.hide{display:none}
+.stepper .st{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;position:relative;
+  font-size:10.5px;color:var(--dim);transition:.2s}
+.stepper .st::before{content:'';position:absolute;top:12px;right:50%;width:100%;height:2px;
+  background:var(--line);z-index:0;transition:.25s}
+.stepper .st:first-child::before{display:none}
+.stepper .st .bub{position:relative;z-index:1;width:26px;height:26px;border-radius:50%;
+  background:var(--card);border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;color:var(--dim);transition:.28s cubic-bezier(.2,.9,.3,1.4)}
+.stepper .st.on{color:#8ef0bd;font-weight:700}
+.stepper .st.on .bub{border-color:transparent;color:#08150e;
+  background:linear-gradient(135deg,#4ade80,#22d3ee);box-shadow:0 0 0 5px rgba(74,222,128,.15)}
+.stepper .st.done{color:#7fbfa2}
+.stepper .st.done .bub{background:#123024;border-color:#1f5b37;color:#6ee7a0}
+.stepper .st.done::before,.stepper .st.on::before{background:#1f5b37}
+
+/* ================= 主体 ================= */
+main{flex:1;overflow-y:auto;overflow-x:hidden;padding:2px 14px 26px;-webkit-overflow-scrolling:touch;
+  scrollbar-width:none}
+main::-webkit-scrollbar{display:none}
+.screen{display:none}
+.screen.active{display:block;animation:slidein .28s cubic-bezier(.2,.85,.25,1)}
+@keyframes slidein{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+
+/* ================= 通用 ================= */
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.sechead{display:flex;align-items:baseline;gap:8px;margin:14px 2px 9px}
+.sechead:first-child{margin-top:2px}
+.sechead .h{font-size:12.5px;font-weight:700;color:#cbd5e1}
+.sechead .r{margin-left:auto;font-size:11px;color:var(--mut)}
+.qhead2{display:flex;align-items:baseline;gap:8px;margin:6px 2px 10px;position:sticky;top:0;
+  background:var(--bg);padding:6px 0;z-index:5}
+.qhead2 .h{font-size:12.5px;font-weight:700;color:#cbd5e1}
+.qhead2 .r{margin-left:auto;font-size:11px;color:var(--mut)}
+
+.btn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:14px 16px;
+  min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--txt);
+  font-size:14px;font-weight:600;cursor:pointer;transition:transform .12s,filter .15s,background .15s}
+.btn:active{transform:scale(.985)}
+.btn.primary{border:none;background:linear-gradient(135deg,#4ade80,#22d3ee);color:#06140d;font-weight:800;
+  font-size:15px;letter-spacing:.3px;box-shadow:0 8px 24px -10px rgba(74,222,128,.6)}
+.btn.primary:disabled{background:#1b2430;color:#4d5968;box-shadow:none}
+.btn.ghost{background:transparent;color:var(--mut);font-weight:600}
+.btn.small{padding:11px 14px;min-height:44px;font-size:13px;border-radius:12px;width:auto}
+.btn.text{background:none;border:none;color:var(--mut);font-size:12.5px;font-weight:500;padding:12px;min-height:44px}
+.btn.text u{text-decoration:underline;text-underline-offset:2px}
+
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:3px;margin-bottom:8px}
+.seg button{flex:1;padding:13px 0;border:none;background:none;color:var(--mut);font-size:13px;font-weight:600;
+  border-radius:10px;cursor:pointer;transition:.18s}
+.seg button.on{background:#1f2632;color:#8ef0bd}
+.hint{font-size:11.5px;color:#8b94a3;margin:0 3px 12px;line-height:1.55}
+
+.act{display:flex;align-items:center;gap:13px;width:100%;padding:16px 18px;border-radius:16px;border:none;
+  cursor:pointer;text-align:left;margin-bottom:10px;transition:transform .12s,filter .12s}
+.act:active{transform:scale(.985);filter:brightness(1.07)}
+.act .ico{font-size:26px;line-height:1}
+.act .t{font-size:16px;font-weight:800;display:block}
+.act .s{font-size:11.5px;opacity:.66;display:block;margin-top:3px;font-weight:500}
+.act.cam{background:linear-gradient(135deg,#34d399,#0ea5e9);color:#03130c}
+.act.pick{background:var(--card);color:#d8dee9;border:1px solid var(--line)}
+.addrow{display:flex;gap:8px;margin:4px 0 2px}
+.addrow .btn{flex:1}
+
+/* ================= 项目管理 ================= */
+.pstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:4px}
+.pstat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 10px}
+.pstat b{display:block;font-size:19px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.pstat span{font-size:10.5px;color:var(--mut);display:block;margin-top:3px;white-space:nowrap}
+.pstat.a b{color:#8ef0bd} .pstat.b b{color:#fcd34d} .pstat.c b{color:#8ec5f0} .pstat.d b{color:#e9edf3}
+
+.pfilters{margin:12px 0 2px}
+.fwrap{position:relative}
+.fmore{position:absolute;right:0;top:50%;transform:translateY(-62%);pointer-events:none;
+  font-size:17px;line-height:1;color:#8ec5f0;padding:2px 6px 2px 16px;
+  background:linear-gradient(90deg,rgba(14,16,20,0),var(--bg) 58%);opacity:.9}
+.fwrap.end .fmore{opacity:0}
+.frow{display:flex;gap:7px;overflow-x:auto;padding:0 26px 8px 0;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);
+  mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
+.frow::-webkit-scrollbar{display:none}
+.fchip{flex:none;padding:8px 13px;border-radius:99px;border:1px solid var(--line);background:var(--card);
+  color:#a8b3c2;font-size:12px;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:6px;min-height:38px}
+.fchip.on{background:#16221d;border-color:#25603f;color:#8ef0bd;font-weight:700}
+.fchip .fdot{width:7px;height:7px;border-radius:50%}
+
+.pgroup{margin-top:6px}
+.pgtitle{font-size:11.5px;color:var(--mut);margin:14px 2px 8px;display:flex;align-items:center;gap:8px}
+.pgtitle::after{content:'';flex:1;height:1px;background:var(--line2)}
+.pgrid{display:grid;grid-template-columns:1fr;gap:11px}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px;
+  cursor:pointer;transition:.16s;display:flex;flex-direction:column;gap:9px}
+.pcard:hover{border-color:#2e3a4d;transform:translateY(-1px)}
+.pcard:active{transform:scale(.995)}
+.pc-top{display:flex;align-items:center;gap:8px}
+.subj{font-size:11px;font-weight:700;padding:3px 9px;border-radius:7px;flex:none}
+.pc-date{font-size:11.5px;color:var(--mut)}
+.pc-badge{margin-left:auto;font-size:10.5px;padding:3px 9px;border-radius:20px;font-weight:700;flex:none}
+.pc-badge.todo{background:#1b2230;color:#8b94a3}
+.pc-badge.prog{background:#12243a;color:#8ec5f0}
+.pc-badge.review{background:#33280f;color:#fcd34d}
+.pc-badge.done{background:#123024;color:#6ee7a0}
+.pc-name{font-size:14.5px;font-weight:700;color:#e9edf3;display:flex;align-items:center;gap:8px}
+.pc-name span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-more{flex:none;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:none;
+  color:var(--dim);font-size:15px;line-height:1;cursor:pointer}
+.pc-more:hover{background:#1b2129;color:var(--mut)}
+.irow{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12.5px}
+.irow:last-child{border-bottom:none}
+.irow .ik{color:var(--mut);width:74px;flex:none}
+.irow .iv{color:#cfd6e0;flex:1;min-width:0;word-break:break-all}
+.pfbar{display:flex;align-items:center;gap:8px;background:#12243a;border:1px solid #1e3a5f;
+  border-radius:11px;padding:9px 12px;font-size:12px;color:#a7c7e8;margin:10px 0 0}
+.pfbar button{margin-left:auto;background:none;border:none;color:#8ec5f0;font-size:12px;font-weight:700;
+  cursor:pointer;padding:6px 4px;min-height:36px}
+.statsnote{font-size:11px;color:var(--mut);margin:0 2px 8px}
+.segs{display:flex;gap:6px}
+.segx{flex:1;min-width:0}
+.segx i{display:block;height:4px;border-radius:3px;background:#1c2230;transition:.3s}
+.segx span{display:block;font-size:10.5px;color:#8b94a3;margin-top:5px;white-space:nowrap}
+.segx.done i{background:#2f9e6a}
+.segx.done span{color:#7fbfa2}
+.segx.cur i{background:linear-gradient(90deg,#4ade80,#22d3ee)}
+.segx.cur span{color:#8ef0bd;font-weight:700}
+.pc-foot{display:flex;align-items:center;gap:10px;margin-top:1px}
+.pc-meta{font-size:11.5px;color:var(--mut);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-go{flex:none;padding:10px 15px;min-height:44px;border-radius:12px;border:1px solid #1e3a5f;background:#12243a;
+  color:#8ec5f0;font-size:12.5px;font-weight:700;cursor:pointer}
+.pc-go:hover{background:#17314d}
+.pc-go.done{background:var(--card2);border-color:var(--line);color:#a8b3c2}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:30px 16px;
+  text-align:center;color:var(--mut);font-size:12.5px;line-height:1.8}
+
+/* ================= 上传队列 ================= */
+.item{display:flex;gap:11px;background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:10px;margin-bottom:9px;animation:in .22s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.thumb{width:52px;height:64px;border-radius:9px;background:#0b0f14;flex:none;overflow:hidden;
+  border:1px solid #1d222c;position:relative}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .pct{position:absolute;inset:auto 0 0 0;background:rgba(4,8,12,.72);font-size:9.5px;
+  text-align:center;color:#9fe6c1;padding:2px 0}
+.imeta{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:5px}
+.iname{font-size:12px;color:#c3cbd8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;padding:2.5px 8px;border-radius:20px;
+  background:#1b2230;color:#8b94a3;width:fit-content}
+.chip.ok{background:#123024;color:#6ee7a0}
+.chip.run{background:#12243a;color:#8ec5f0}
+.chip.err{background:#2a1416;color:#fca5a5}
+.chip.wait{background:#1b2230;color:#93a0b1}
+.del{flex:none;align-self:center;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);
+  background:none;color:#6b7787;font-size:13px;cursor:pointer;position:relative}
+.del::after{content:'';position:absolute;inset:-4px}
+.del:active{background:#1b2129}
+.bar{height:4px;border-radius:3px;background:#1c2230;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:3px;
+  background:linear-gradient(90deg,#4ade80,#22d3ee);transition:width .18s linear}
+.bar.warn i{background:linear-gradient(90deg,#fbbf24,#f59e0b)}
+.bar.err i{background:#f87171}
+
+/* ================= 识别进度 ================= */
+.overview{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.ovtop{display:flex;align-items:baseline;gap:8px;margin-bottom:9px}
+.ovtop .n{font-size:20px;font-weight:800;color:#8ef0bd}
+.ovtop .l{font-size:12px;color:var(--mut)}
+.ovtop .r{margin-left:auto;font-size:11.5px;color:var(--mut)}
+.spin{width:12px;height:12px;border-radius:50%;border:2px solid rgba(142,197,240,.25);
+  border-top-color:#8ec5f0;display:inline-block;animation:sp .7s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.shimmer{background:linear-gradient(90deg,#1a2029 25%,#232b37 37%,#1a2029 63%);
+  background-size:400% 100%;animation:sh 1.2s linear infinite;border-radius:6px;height:10px}
+@keyframes sh{from{background-position:100% 0}to{background-position:0 0}}
+
+/* ================= 审核 ================= */
+.qcard{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:13px;margin-bottom:10px;
+  animation:in .22s ease-out}
+.qhead{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.qnum{font-size:11px;font-weight:700;padding:3px 8px;border-radius:7px;background:#1b2a3a;color:#8ec5f0;flex:none}
+.src{font-size:10.5px;color:var(--dim);margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qtext{font-size:13.5px;line-height:1.78;color:#e3e8f0;white-space:pre-wrap;word-break:break-word}
+.answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:8px;margin-top:10px}
+.ans{background:var(--card2);border:1px solid #1d222c;border-radius:10px;padding:8px 10px;min-width:0}
+.ans .k{font-size:10.5px;color:#8b94a3}
+.ans .v{font-size:12.5px;font-weight:600;margin-top:3px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.ans.wrong .v{color:#fca5a5}
+.ans.right .v{color:#7ee2a4}
+.more{display:none;margin-top:10px;padding-top:10px;border-top:1px dashed #232833;font-size:12.5px;
+  line-height:1.8;color:#a8b3c2}
+.qcard.open .more{display:block}
+.more .row{margin-bottom:6px}
+.more .row b{color:#7f8c9e;font-weight:600;font-size:11px;display:block;margin-bottom:2px}
+.more ol{padding-left:18px}
+.more ol li{margin-bottom:2px}
+.qacts{display:flex;gap:8px;margin-top:12px}
+.qacts button{flex:1;padding:12px 0;min-height:44px;border-radius:11px;border:1px solid var(--line);
+  background:var(--card2);color:#a2adbc;font-size:12.5px;cursor:pointer;font-weight:600}
+.qacts button:active{background:#1b2129}
+.qacts button.open-btn{color:#8ec5f0;border-color:#1e3a5f}
+
+/* ================= 生成步骤 ================= */
+.bstep{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid var(--line2)}
+.bstep:last-child{border:none}
+.bdot{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:11px;flex:none;background:#1b2230;color:#5f6a7a;border:1px solid var(--line);transition:.25s}
+.bstep.done .bdot{background:#123024;border-color:#1f5b37;color:#6ee7a0}
+.bstep.run .bdot{background:#12243a;border-color:#1e3a5f;color:#8ec5f0}
+.bstep .bt{font-size:13px;color:#cbd5e1}
+.bstep .bs{font-size:11px;color:var(--mut);margin-top:2px}
+.bstep.pend .bt{color:#7c8798}
+.logbox{background:#0b0f14;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-top:12px;
+  font-family:ui-monospace,Consolas,monospace;font-size:10.5px;line-height:1.75;color:#7c8798;
+  max-height:120px;overflow-y:auto}
+.logbox .ok{color:#6ee7a0}
+
+/* ================= 完成 ================= */
+.donehero{text-align:center;padding:22px 16px 18px}
+.donecheck{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;
+  justify-content:center;font-size:30px;background:linear-gradient(135deg,#4ade80,#22d3ee);color:#06140d;
+  box-shadow:0 10px 32px -8px rgba(74,222,128,.65);animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+.donehero h2{font-size:19px;font-weight:800}
+.donehero p{font-size:12px;color:var(--mut);margin-top:6px}
+.fcard{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:12px;margin-bottom:10px}
+.fcard .fic{width:38px;height:46px;border-radius:8px;background:linear-gradient(150deg,#1b3a5c,#0f2137);
+  border:1px solid #1e3a5f;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none}
+.fcard .fn{font-size:12.5px;color:#e3e8f0;font-weight:600;word-break:break-all}
+.fcard .fs{font-size:11px;color:var(--mut);margin-top:3px}
+.fcard .fa{margin-left:auto;flex:none}
+.fcard .fa button{padding:12px 16px;min-height:44px;border-radius:11px;font-size:12.5px;font-weight:700;
+  cursor:pointer;border:1px solid #1e3a5f;background:#12243a;color:#8ec5f0}
+.fcard .fa button:active{filter:brightness(1.15)}
+
+/* ================= 底部 dock ================= */
+.dock{flex:none;padding:10px 14px calc(env(safe-area-inset-bottom) + 14px);
+  background:var(--bg);border-top:1px solid var(--line2)}
+.dock.hide{display:none}
+.dock-inner{display:flex;flex-direction:column;gap:8px}
+.dock .sub{display:flex;gap:8px}
+.dock .sub .btn{flex:1}
+.dock-note{font-size:11px;color:var(--mut);text-align:center}
+
+/* ================= 弹层 ================= */
+.sheet{position:absolute;inset:0;display:none;z-index:40}
+.sheet.on{display:block}
+.sheet .mask{position:absolute;inset:0;background:rgba(3,5,8,.66);backdrop-filter:blur(2px);animation:fade .2s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.sheet .panel{position:absolute;left:0;right:0;bottom:0;background:#12161d;border-top:1px solid var(--line);
+  border-radius:20px 20px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 16px);
+  max-height:86%;display:flex;flex-direction:column;animation:up .28s cubic-bezier(.2,.9,.25,1);
+  max-width:520px;margin:0 auto}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+.sheet .ph{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.sheet .ph .t{font-size:14px;font-weight:700}
+.sheet .ph .x{margin-left:auto;width:42px;height:42px;border-radius:12px;border:1px solid var(--line);
+  background:none;color:var(--mut);font-size:15px;cursor:pointer}
+.sheet .body{overflow-y:auto;flex:1;padding-bottom:6px}
+.field{margin-bottom:11px}
+.field label{display:block;font-size:11px;color:var(--mut);margin-bottom:5px}
+.field textarea,.field input,.field select{width:100%;background:#0e1218;border:1px solid var(--line);
+  border-radius:10px;color:var(--txt);font-size:13px;padding:11px;line-height:1.6;resize:vertical;min-height:44px}
+.field textarea:focus,.field input:focus,.field select:focus{outline:none;border-color:#2f6e4f}
+.pickrow{display:flex;flex-wrap:wrap;gap:8px}
+.pickrole{padding:10px 14px;border-radius:11px;border:1px solid var(--line);background:var(--card2);
+  color:#a8b3c2;font-size:12.5px;cursor:pointer;min-height:44px}
+.pickrole.on{background:#16221d;border-color:#25603f;color:#8ef0bd;font-weight:700}
+.sheet .foot{display:flex;gap:8px;margin-top:10px}
+.sheet .foot .btn{flex:1}
+
+/* ================= 文档预览 ================= */
+.docpage{background:#f6f4ee;color:#1f2328;border-radius:10px;padding:18px 16px;font-size:12.5px;
+  line-height:1.9;margin-bottom:10px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.docpage h3{font-size:14px;text-align:center;margin-bottom:12px;color:#111}
+.docpage .dq{margin-bottom:13px}
+.docpage .dn{color:#8a5a00;font-weight:700}
+.docpage .dline{border-bottom:1px dashed #b9b3a4;height:15px}
+
+/* ================= toast ================= */
+.toast{position:absolute;left:50%;top:62px;transform:translate(-50%,-12px);background:#16281f;
+  border:1px solid #1f5b37;color:#7ee2a4;font-size:12.5px;font-weight:600;padding:10px 16px;border-radius:999px;
+  opacity:0;transition:.24s;pointer-events:none;z-index:60;max-width:88%;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.bad{background:#2a1416;border-color:#5a2229;color:#fca5a5}
+
+/* ================= 平板：保持手机单列，居中 ================= */
+@media(min-width:560px) and (max-width:959px){
+  body{display:flex;justify-content:center}
+  .shell{max-width:460px}
+}
+
+/* ================= PC（≥960px）：侧边栏 + 双列项目卡 ================= */
+@media(min-width:960px){
+  body{display:block;background:#080a0e}
+  .shell{max-width:1200px;height:100vh;border-left:1px solid #151a22;border-right:1px solid #151a22}
+  .side{position:static;transform:none;width:246px;flex:none;box-shadow:none;
+    background:#0b0e13;padding:18px 14px}
+  .sidemask{display:none!important}
+  .menubtn{display:none!important}
+  main{padding:6px 24px 30px}
+  main > .screen{max-width:900px;margin:0 auto}
+  .appbar{padding:14px 24px 6px}
+  .stepper{padding:12px 24px 14px;max-width:900px;width:100%;margin:0 auto}
+  .qacts{justify-content:flex-start}
+  .qacts button{flex:0 0 auto;min-width:110px;padding-left:22px;padding-right:22px}
+  .brand .close{display:none}
+  .pfbar{max-width:900px}
+  .pgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+  .pfilters{display:none}
+  .pstats{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .pstat{padding:14px 16px}
+  .dock{padding:12px 24px 20px}
+  .dock-inner{flex-direction:row;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;
+    max-width:900px;margin:0 auto}
+  .dock-inner .btn{width:auto;min-width:200px;padding-left:26px;padding-right:26px}
+  .dock-inner .btn.text{min-width:0}
+  .dock-inner .sub{flex:0 0 auto}
+  .dock-note{width:100%;text-align:right}
+  .sheet .panel{border-radius:20px;bottom:40px;max-width:560px;border:1px solid var(--line)}
+  .answers{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .pc-name{font-size:15px}
+  .toast{top:70px}
+}
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+
+  <!-- ============ 侧边栏（PC 常驻 / 手机抽屉） ============ -->
+  <aside class="side" id="side">
+    <div class="brand">
+      <div class="logo">✓</div>
+      <div>
+        <div class="bn">错题本</div>
+        <div class="bs">学习闭环 · 演示版</div>
+      </div>
+      <button class="close" onclick="closeSide()">✕</button>
+    </div>
+    <button class="btn primary" style="min-height:44px;font-size:13.5px" onclick="closeSide();newProject()">＋ 新建错题项目</button>
+
+    <div class="side-sec">
+      <div class="side-h">学科</div>
+      <div id="sideSubj"></div>
+    </div>
+    <div class="side-sec">
+      <div class="side-h">项目状态</div>
+      <div id="sideStatus"></div>
+    </div>
+    <div class="side-foot"><span class="dot ok"></span> 电脑端已连接 · 演示模式</div>
+  </aside>
+  <div class="sidemask" onclick="closeSide()"></div>
+
+  <div class="mainwrap">
+    <!-- 顶栏 -->
+    <header class="appbar">
+      <button class="iconbtn menubtn" id="menuBtn" onclick="openSide()">☰</button>
+      <button class="iconbtn hide" id="backBtn" onclick="back()">‹</button>
+      <div class="titles">
+        <div class="t" id="scrTitle">错题项目</div>
+        <div class="s" id="scrSub">2026-12-28 · 周一</div>
+      </div>
+      <span class="badge">演示</span>
+    </header>
+
+    <!-- 步骤条 -->
+    <nav class="stepper hide" id="stepper">
+      <div class="st" data-i="0"><div class="bub">1</div><span>收图</span></div>
+      <div class="st" data-i="1"><div class="bub">2</div><span>识别</span></div>
+      <div class="st" data-i="2"><div class="bub">3</div><span>审核</span></div>
+      <div class="st" data-i="3"><div class="bub">4</div><span>Word</span></div>
+    </nav>
+
+    <main id="main">
+      <!-- ============ 项目管理 ============ -->
+      <section class="screen active" id="scr-projects">
+        <div class="pstats" id="pStats"></div>
+
+        <!-- 手机端的筛选（PC 用左侧栏） -->
+        <div class="pfilters" id="pfilters">
+          <div class="fwrap"><div class="frow" id="fSubject"></div><span class="fmore">›</span></div>
+          <div class="fwrap"><div class="frow" id="fStatus"></div><span class="fmore">›</span></div>
+        </div>
+        <div class="pfbar" id="pfbar" style="display:none"></div>
+
+        <div id="projectGroups"></div>
+      </section>
+
+      <!-- ============ ① 收图 ============ -->
+      <section class="screen" id="scr-upload">
+        <div class="seg" id="seg">
+          <button data-mode="snap" class="on">✂️ 错题截图</button>
+          <button data-mode="page">📄 试卷整页</button>
+        </div>
+        <div class="hint" id="modeHint"></div>
+
+        <div id="pickBig">
+          <button class="act cam" onclick="document.getElementById('inCam').click()">
+            <span class="ico">📷</span>
+            <span><span class="t">拍照上传</span><span class="s">拍完立刻自动传到电脑</span></span>
+          </button>
+          <button class="act pick" onclick="document.getElementById('inPick').click()">
+            <span class="ico">🖼️</span>
+            <span><span class="t">从相册选</span><span class="s">可多选，选完立刻传</span></span>
+          </button>
+          <button class="btn text" style="margin-bottom:6px" onclick="addSamples()">
+            <u>没有图片？用 3 张示例图片体验</u>
+          </button>
+        </div>
+
+        <div id="queueWrap" style="display:none">
+          <div class="qhead2">
+            <span class="h">上传队列</span>
+            <span class="r" id="queueSum"></span>
+          </div>
+          <div id="queue"></div>
+          <div class="addrow">
+            <button class="btn small" onclick="document.getElementById('inCam').click()">📷 拍一张</button>
+            <button class="btn small" onclick="document.getElementById('inPick').click()">🖼️ 相册多选</button>
+            <button class="btn small" onclick="addSamples()">＋ 示例</button>
+          </div>
+        </div>
+
+        <input type="file" id="inCam" accept="image/*" capture="environment" style="display:none">
+        <input type="file" id="inPick" accept="image/*" multiple style="display:none">
+      </section>
+
+      <!-- ============ ② 识别 ============ -->
+      <section class="screen" id="scr-ocr">
+        <div class="overview">
+          <div class="ovtop">
+            <span class="n" id="ocrDoneN">0</span>
+            <span class="l">/ <span id="ocrTotalN">0</span> 张已识别</span>
+            <span class="r" id="ocrQN">0 题</span>
+          </div>
+          <div class="bar"><i id="ocrBar" style="width:0%"></i></div>
+          <div style="font-size:11.5px;color:var(--mut);margin-top:9px" id="ocrTip"></div>
+        </div>
+        <div id="ocrList"></div>
+      </section>
+
+      <!-- ============ ③ 审核 ============ -->
+      <section class="screen" id="scr-review">
+        <div class="overview" style="padding:13px 14px">
+          <div class="ovtop" style="margin-bottom:6px">
+            <span class="n" id="rvN">0</span>
+            <span class="l">道错题待确认</span>
+            <span class="r" id="rvSrc"></span>
+          </div>
+          <div style="font-size:11.5px;color:var(--mut);line-height:1.6">
+            AI 已抄好题干、算出正确答案。点卡片可以展开解析，发现问题就改它，确认无误再生成 Word。
+          </div>
+        </div>
+        <div id="reviewList"></div>
+      </section>
+
+      <!-- ============ ④ 生成 Word ============ -->
+      <section class="screen" id="scr-build">
+        <div class="overview">
+          <div class="ovtop">
+            <span class="n" id="bdPct">0%</span>
+            <span class="l">正在生成</span>
+            <span class="r" id="bdWhich">校验数据</span>
+          </div>
+          <div class="bar"><i id="bdBar" style="width:0%"></i></div>
+        </div>
+        <div class="card" id="buildSteps"></div>
+        <div class="logbox" id="buildLog"></div>
+      </section>
+
+      <!-- ============ 完成 ============ -->
+      <section class="screen" id="scr-done">
+        <div class="donehero">
+          <div class="donecheck">✓</div>
+          <h2>错题集已生成</h2>
+          <p id="doneSub">4 题 · 3 张图 · 耗时 3 秒</p>
+        </div>
+
+        <div class="sechead"><span class="h">生成的文件</span><span class="r" id="donePath">02_错题文件/2026-12-28/文档</span></div>
+        <div class="fcard">
+          <div class="fic">📄</div>
+          <div style="min-width:0">
+            <div class="fn" id="f1name">错题集_20261228.docx</div>
+            <div class="fs">重做练习版 · 不含答案 · <span id="f1n">4</span> 题</div>
+          </div>
+          <div class="fa"><button onclick="previewDoc('set')">预览</button></div>
+        </div>
+        <div class="fcard">
+          <div class="fic">📝</div>
+          <div style="min-width:0">
+            <div class="fn" id="f2name">错题数据_20261228.docx</div>
+            <div class="fs">含答案与解析 · 复习用</div>
+          </div>
+          <div class="fa"><button onclick="previewDoc('data')">预览</button></div>
+        </div>
+
+        <div class="sechead"><span class="h">这组错题的考点</span><span class="r">来自 AI 分析</span></div>
+        <div class="card" style="display:flex;gap:7px;flex-wrap:wrap" id="doneTopics"></div>
+
+        <div class="sechead"><span class="h">项目信息</span><span class="r">可随时回到项目列表继续</span></div>
+        <div class="card" id="doneInfo"></div>
+      </section>
+    </main>
+
+    <!-- 底部操作区 -->
+    <footer class="dock" id="dock"><div class="dock-inner" id="dockInner"></div></footer>
+
+    <!-- 弹层 -->
+    <div class="sheet" id="sheet">
+      <div class="mask" onclick="closeSheet()"></div>
+      <div class="panel">
+        <div class="ph">
+          <span class="t" id="sheetTitle"></span>
+          <button class="x" onclick="closeSheet()">✕</button>
+        </div>
+        <div class="body" id="sheetBody"></div>
+        <div class="foot" id="sheetFoot"></div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   错题本 · 项目管理 + 收图到 Word 的体验 demo（纯前端模拟）
+   - 手机：单列 + 抽屉式筛选 + 底部主按钮
+   - PC：左侧栏（学科/状态筛选）+ 双列项目卡 + 宽工作区
+   ===================================================================== */
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const TODAY = '2026-12-28';
+
+/* ---------- 学科配色 ---------- */
+const SUBJECTS = {
+  '数学': { c: '#8ec5f0', bg: '#1b2a3a' },
+  '英语': { c: '#6ee7a0', bg: '#123024' },
+  '物理': { c: '#c4b5fd', bg: '#241f3a' },
+  '语文': { c: '#fcd34d', bg: '#33280f' },
+  '化学': { c: '#f9a8d4', bg: '#35192a' },
+  '其他': { c: '#9aa5b5', bg: '#1b2230' },
+};
+const STATE_LABEL = { todo: '未开始', prog: '进行中', review: '待审核', done: '已完成' };
+const STATE_ORDER = ['todo', 'prog', 'review', 'done'];
+
+/* ---------- 错题库（示例） ---------- */
+const POOL = {
+  '数学': [
+    { num: '3', text: '若关于 x 的方程 x² − 5x + 6 = 0，则 x 的值是（　　）', wrong: '2', correct: 'x = 2 或 x = 3',
+      steps: ['因式分解：x² − 5x + 6 = (x − 2)(x − 3)', '由 (x − 2)(x − 3) = 0 得 x − 2 = 0 或 x − 3 = 0', '所以 x₁ = 2，x₂ = 3'],
+      analysis: '只写了一个根，漏掉了另一个解。一元二次方程有两个根，解完要回代检验。', takeaway: '一元二次方程必须写全两个根' },
+    { num: '5', text: '计算：1/2 + 1/3 = ______', wrong: '2/5', correct: '5/6',
+      steps: ['通分：1/2 = 3/6，1/3 = 2/6', '相加：3/6 + 2/6 = 5/6'],
+      analysis: '异分母分数相加时把分子分母分别相加了，没有先通分。', takeaway: '异分母分数加减必须先通分' },
+    { num: '8', text: '如图，AB ∥ CD，∠1 = 65°，则 ∠2 = ______', wrong: '115°', correct: '65°',
+      steps: ['∠1 与 ∠2 是同位角', '两直线平行，同位角相等', '所以 ∠2 = ∠1 = 65°'],
+      analysis: '把同位角和同旁内角搞混了，同旁内角才互补。', takeaway: '同位角相等、内错角相等、同旁内角互补' },
+    { num: '10', text: '某商品原价 200 元，先涨价 10%，再降价 10%，现价是多少元？', wrong: '200 元', correct: '198 元',
+      steps: ['涨价后：200 × 1.1 = 220（元）', '降价后：220 × 0.9 = 198（元）', '所以现价 198 元'],
+      analysis: '以为先涨后降会回到原价，实际上两次百分比的基数不同。', takeaway: '连续涨跌百分比不能直接相抵，要按基数逐步计算' },
+  ],
+  '英语': [
+    { num: '2', text: 'He ______ to school by bike every day.\nA. go　B. goes　C. going　D. went', wrong: 'A', correct: 'B',
+      steps: ['主语 He 是第三人称单数', 'every day 表示一般现在时', '动词用第三人称单数形式 goes'],
+      analysis: '忽略了主语是第三人称单数，一般现在时动词要加 -s。', takeaway: '一般现在时 + 第三人称单数 → 动词加 s' },
+    { num: '4', text: 'The story is very ______. I like it.\nA. interest　B. interested　C. interesting', wrong: 'B', correct: 'C',
+      steps: ['修饰事物（story）用 -ing 形容词', 'interesting 表示「令人感兴趣的」', 'interested 用于人「感到感兴趣的」'],
+      analysis: '-ed 和 -ing 形容词用法混淆，主语是物时用 interesting。', takeaway: '物用 -ing，人用 -ed' },
+  ],
+  '物理': [
+    { num: '6', text: '一物体浸没在水中，排开水的体积为 2×10⁻⁴ m³，则浮力为多少？（ρ水 = 1.0×10³ kg/m³，g = 10 N/kg）',
+      wrong: '0.2 N', correct: '2 N',
+      steps: ['F浮 = ρ液 g V排', '= 1.0×10³ × 10 × 2×10⁻⁴', '= 2 N'],
+      analysis: '指数运算出错，10⁻⁴ 少算了一个数量级。', takeaway: '阿基米德原理 F浮 = ρ液 g V排，注意指数' },
+    { num: '9', text: '压力 20 N 均匀压在 0.02 m² 的面上，压强是多少？', wrong: '10 Pa', correct: '1000 Pa',
+      steps: ['p = F / S', '= 20 / 0.02', '= 1000 Pa'],
+      analysis: '小数除法把 0.02 当成 2 计算，结果差了 100 倍。', takeaway: 'p = F/S，小数分母要化成整数再算' },
+  ],
+  '语文': [
+    { num: '3', text: '「月光如流水一般，静静地泻在这一片叶子和花上。」赏析加点词「泻」的表达效果。',
+      wrong: '写出月光很多', correct: '「泻」化静为动，写出月光如流水般倾泻而下的动态与柔和，突出月光的流动感，\n与「静静」形成张力，营造出朦胧恬静的氛围。',
+      steps: ['点出手法：化静为动 / 比喻', '分析内容：月光如流水倾泻而下的动态与柔和', '点出效果：营造朦胧恬静的氛围'],
+      analysis: '只答「写出月光很多」，没有点手法、没有联系语境，赏析题答不全。', takeaway: '赏析 = 手法 + 内容 + 效果' },
+  ],
+};
+
+/* ---------- 全局状态 ---------- */
+const S = {
+  screen: 'projects',
+  stack: ['projects'],
+  pid: null,           // 当前项目
+  items: [],           // 指向当前项目的 items
+  questions: [],       // 指向当前项目的 questions
+  filterSubject: '全部',
+  filterStatus: '全部',
+  mode: 'snap',
+  groupCursor: 0,
+  building: false,
+  buildLog: [],
+};
+let UID = 0;
+
+/* ---------- 工具 ---------- */
+function parseDate(d) { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd); }
+function fmtDate(d) {
+  const [y, m, dd] = d.split('-');
+  const wd = ['周日','周一','周二','周三','周四','周五','周六'][parseDate(d).getDay()];
+  return `${Number(m)}月${Number(dd)}日 ${wd}`;
+}
+function compactDate(d) { const [y, m, dd] = d.split('-'); return `${m}${dd}`; }
+function cp() { return PROJECTS.find(p => p.id === S.pid); }
+function progressOf(p) {
+  const nImg = p.items.length;
+  const allId = nImg > 0 && p.items.every(x => x.status === 'done');
+  const hasQ = p.questions.length > 0;
+  const built = !!p.builtAt;
+  let state;
+  if (built) state = 'done';
+  else if (!nImg) state = 'todo';
+  else if (!allId) state = 'prog';
+  else state = hasQ ? 'review' : 'prog';
+  return { state, nImg, allId, built, hasQ };
+}
+
+/* ---------- 项目数据 ---------- */
+const PROJECTS = [];
+
+function mkProject(o) {
+  return Object.assign({
+    id: 'p' + (++UID), date: TODAY, subject: '数学', name: '', desc: '',
+    items: [], questions: [], builtAt: 0, buildSecs: 0,
+  }, o);
+}
+
+/* 造一个已有若干图片/题目的示例项目 */
+function seedProject(o) {
+  const p = mkProject(o);
+  const pool = POOL[o.subject] || POOL['数学'];
+  for (let i = 0; i < o.nImg; i++) {
+    p.items.push({
+      id: ++UID, name: `IMG_${2300 + i}.jpg`, thumb: mockThumb(i),
+      status: 'done', progress: 100, ocrP: 100, nums: [], group: null,
+    });
+  }
+  for (let i = 0; i < o.nQ; i++) {
+    const t = pool[i % pool.length];
+    const src = p.items[i % p.items.length];
+    p.questions.push({
+      id: ++UID, num: String(i + 1), text: t.text, wrong: t.wrong, correct: t.correct,
+      steps: (t.steps || []).slice(), analysis: t.analysis, takeaway: t.takeaway,
+      src: src.id, srcName: src.name,
+    });
+  }
+  p.items.forEach(it => { it.nums = p.questions.filter(q => q.src === it.id).map(q => q.num); });
+  if (o.built) { p.builtAt = Date.now() - 3600e3; p.buildSecs = o.buildSecs || 3; }
+  PROJECTS.push(p);
+  return p;
+}
+
+/* 今天这个项目：空项目，等用户从收图开始走 */
+const PROJ_TODAY = mkProject({ id: 'p-today', date: TODAY, subject: '数学', name: '一元二次方程 · 错题整理' });
+PROJECTS.push(PROJ_TODAY);
+
+seedProject({ date: '2026-12-27', subject: '数学', name: '二次函数图像与性质', nImg: 3, nQ: 5, built: true, buildSecs: 4 });
+seedProject({ date: '2026-12-26', subject: '英语', name: '完形填空 + 语法填空', nImg: 4, nQ: 6, built: false });
+seedProject({ date: '2026-12-24', subject: '物理', name: '浮力与压强计算', nImg: 2, nQ: 3, built: true, buildSecs: 3 });
+seedProject({ date: '2026-12-20', subject: '数学', name: '全等三角形判定', nImg: 4, nQ: 6, built: true, buildSecs: 5 });
+seedProject({ date: '2026-12-14', subject: '英语', name: '阅读理解 · 细节题', nImg: 3, nQ: 5, built: true, buildSecs: 3 });
+seedProject({ date: '2026-12-08', subject: '语文', name: '句子赏析专项', nImg: 2, nQ: 3, built: true, buildSecs: 2 });
+
+/* ---------- 模拟试卷缩略图 ---------- */
+function mockThumb(i) {
+  const c = document.createElement('canvas');
+  c.width = 240; c.height = 300;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f5f2ea'; g.fillRect(0, 0, 240, 300);
+  g.fillStyle = '#c8c2b4'; g.font = 'bold 15px sans-serif';
+  g.fillText(['数学 第 1 页', '数学 第 2 页', '数学 第 3 页'][i % 3], 16, 30);
+  g.fillStyle = '#b9b3a4';
+  for (let r = 0; r < 10; r++) { const y = 58 + r * 22; g.fillRect(16, y, r % 3 === 2 ? 120 : 200, 4); }
+  const marks = [[40, 86], [110, 160], [62, 226]];
+  const m = marks[i % 3];
+  g.strokeStyle = '#e5484d'; g.lineWidth = 3;
+  g.beginPath(); g.arc(m[0] + 30, m[1], 26, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#3b6fd4'; g.font = 'italic 15px serif';
+  g.fillText(['2', '115°', '200'][i % 3], m[0] + 16, m[1] + 6);
+  return c.toDataURL('image/jpeg', 0.86);
+}
+
+/* =====================================================================
+   项目管理页
+   ===================================================================== */
+function taskBucket(p) {
+  if (p.date === TODAY) return { key: 'today', label: '今天' };
+  const days = Math.round((parseDate(TODAY) - parseDate(p.date)) / 86400000);
+  if (days <= 7) return { key: 'week', label: '本周' };
+  return { key: 'old', label: '更早' };
+}
+
+function filteredProjects() {
+  return PROJECTS
+    .filter(p => S.filterSubject === '全部' || p.subject === S.filterSubject)
+    .filter(p => S.filterStatus === '全部' || progressOf(p).state === S.filterStatus)
+    .slice()
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
+function renderProjects() {
+  renderStats();
+  renderSide();
+  renderMobileFilters();
+  renderFilterBar();
+  if (S.screen === 'projects') {
+    const l0 = filteredProjects();
+    const act = S.filterSubject !== '全部' || S.filterStatus !== '全部';
+    $('#scrSub').textContent = act
+      ? `筛选：${S.filterSubject !== '全部' ? S.filterSubject : '全部学科'} · ${S.filterStatus !== '全部' ? STATE_LABEL[S.filterStatus] : '全部状态'} · ${l0.length} 个项目`
+      : `共 ${PROJECTS.length} 个项目 · ${fmtDate(TODAY)}`;
+  }
+
+  const list = filteredProjects();
+  const box = $('#projectGroups');
+  if (!list.length) {
+    box.innerHTML = `<div class="empty" style="margin-top:14px">
+      这个筛选下还没有项目<br>
+      <button class="btn small primary" style="margin:12px auto 0" onclick="newProject()">＋ 新建错题项目</button>
+    </div>`;
+    return;
+  }
+  const buckets = [
+    { key: 'today', label: '今天' },
+    { key: 'week', label: '近 7 天' },
+    { key: 'old', label: '更早' },
+  ];
+  box.innerHTML = buckets.map(b => {
+    const arr = list.filter(p => taskBucket(p).key === b.key);
+    if (!arr.length) return '';
+    return `<div class="pgroup">
+      <div class="pgtitle">${b.label} · ${arr.length} 个项目</div>
+      <div class="pgrid">${arr.map(pcardHtml).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+function pcardHtml(p) {
+  const pr = progressOf(p);
+  const sj = SUBJECTS[p.subject] || SUBJECTS['其他'];
+  const segDefs = [
+    { label: '收图', st: pr.nImg > 0 ? 'done' : '' },
+    { label: '识别', st: pr.allId ? 'done' : (pr.nImg > 0 ? 'cur' : '') },
+    { label: '审核', st: pr.built ? 'done' : (pr.allId ? 'cur' : '') },
+    { label: 'Word', st: pr.built ? 'done' : '' },
+  ];
+  const goLabel = { todo: '开始收图', prog: '查看进度', review: '去审核', done: '查看结果' }[pr.state];
+  const meta = pr.nImg ? `${pr.nImg} 张图 · ${p.questions.length} 题` : '还没上传图片';
+  return `<div class="pcard" onclick="openProject('${p.id}')">
+    <div class="pc-top">
+      <span class="subj" style="color:${sj.c};background:${sj.bg}">${esc(p.subject)}</span>
+      <span class="pc-date">${fmtDate(p.date)}</span>
+      <span class="pc-badge ${pr.state}">${STATE_LABEL[pr.state]}</span>
+    </div>
+    <div class="pc-name">
+      <span>${esc(p.name || '未命名项目')}</span>
+      <button class="pc-more" title="项目操作" onclick="event.stopPropagation();projectMenu('${p.id}')">⋯</button>
+    </div>
+    <div class="segs">
+      ${segDefs.map(s => `<div class="segx ${s.st}"><i></i><span>${s.label}</span></div>`).join('')}
+    </div>
+    <div class="pc-foot">
+      <span class="pc-meta">${meta}</span>
+      <button class="pc-go ${pr.state === 'done' ? 'done' : ''}"
+        onclick="event.stopPropagation();openProject('${p.id}')">${goLabel} →</button>
+    </div>
+  </div>`;
+}
+
+function renderStats() {
+  const all = filteredProjects();
+  const active = S.filterSubject !== '全部' || S.filterStatus !== '全部';
+  const review = all.filter(p => progressOf(p).state === 'review').length;
+  const done7 = all.filter(p => {
+    const pr = progressOf(p);
+    return pr.built && Math.round((parseDate(TODAY) - parseDate(p.date)) / 86400000) <= 7;
+  }).length;
+  const totalQ = all.reduce((a, p) => a + p.questions.length, 0);
+  $('#pStats').innerHTML = `
+    <div class="pstat a"><b>${all.length}</b><span>${active ? '筛选结果' : '项目总数'}</span></div>
+    <div class="pstat b"><b>${review}</b><span>待审核</span></div>
+    <div class="pstat c"><b>${done7}</b><span>本周已生成</span></div>
+    <div class="pstat d"><b>${totalQ}</b><span>累计错题</span></div>`;
+}
+
+function renderFilterBar() {
+  const bar = $('#pfbar');
+  const active = S.filterSubject !== '全部' || S.filterStatus !== '全部';
+  if (!active) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+  const n = filteredProjects().length;
+  bar.style.display = 'flex';
+  bar.innerHTML = `
+    <span>已筛选：${S.filterSubject !== '全部' ? esc(S.filterSubject) : '全部学科'} ·
+    ${S.filterStatus !== '全部' ? STATE_LABEL[S.filterStatus] : '全部状态'} · ${n} 个项目</span>
+    <button onclick="clearFilters()">✕ 清除</button>`;
+}
+
+function clearFilters() {
+  S.filterSubject = '全部';
+  S.filterStatus = '全部';
+  renderProjects();
+  buzz(8);
+}
+
+function subjectCounts() {
+  const base = PROJECTS.filter(p => S.filterStatus === '全部' || progressOf(p).state === S.filterStatus);
+  const m = { '全部': base.length };
+  Object.keys(SUBJECTS).forEach(k => { m[k] = base.filter(p => p.subject === k).length; });
+  return m;
+}
+function statusCounts() {
+  const base = PROJECTS.filter(p => S.filterSubject === '全部' || p.subject === S.filterSubject);
+  const m = { '全部': base.length };
+  STATE_ORDER.forEach(k => { m[k] = base.filter(p => progressOf(p).state === k).length; });
+  return m;
+}
+
+function renderSide() {
+  const sc = subjectCounts();
+  const subj = Object.keys(SUBJECTS).filter(k => sc[k] > 0 || k === '数学');
+  $('#sideSubj').innerHTML = ['全部', ...subj].map(k => {
+    const col = k === '全部' ? '#4b5563' : (SUBJECTS[k] || SUBJECTS['其他']).c;
+    return `<button class="fbtn ${S.filterSubject === k ? 'on' : ''}" onclick="setFilter('subject','${k}')">
+      <span class="fdot" style="background:${col}"></span>${k}
+      <span class="fc">${sc[k] || 0}</span></button>`;
+  }).join('');
+
+  const stc = statusCounts();
+  $('#sideStatus').innerHTML = ['全部', ...STATE_ORDER].map(k => {
+    const col = { '全部': '#4b5563', todo: '#4b5563', prog: '#8ec5f0', review: '#fcd34d', done: '#4ade80' }[k];
+    return `<button class="fbtn ${S.filterStatus === k ? 'on' : ''}" onclick="setFilter('status','${k}')">
+      <span class="fdot" style="background:${col}"></span>${k === '全部' ? '全部' : STATE_LABEL[k]}
+      <span class="fc">${stc[k] || 0}</span></button>`;
+  }).join('');
+}
+
+function renderMobileFilters() {
+  const sc = subjectCounts();
+  const subjHtml = ['全部', ...Object.keys(SUBJECTS)].map(k => {
+    const col = k === '全部' ? '#4b5563' : SUBJECTS[k].c;
+    return `<button class="fchip ${S.filterSubject === k ? 'on' : ''}" onclick="setFilter('subject','${k}')">
+      ${k === '全部' ? '' : `<span class="fdot" style="background:${col}"></span>`}${k} ${sc[k] || 0}</button>`;
+  }).join('');
+  const stc = statusCounts();
+  const stHtml = ['全部', ...STATE_ORDER].map(k => `
+    <button class="fchip ${S.filterStatus === k ? 'on' : ''}" onclick="setFilter('status','${k}')">
+      ${k === '全部' ? '全部' : STATE_LABEL[k]} ${stc[k] || 0}</button>`).join('');
+  $('#fSubject').innerHTML = subjHtml;
+  $('#fStatus').innerHTML = stHtml;
+  requestAnimationFrame(updateChipArrows);
+}
+
+function updateChipArrows() {
+  ['#fSubject', '#fStatus'].forEach(sel => {
+    const el = $(sel);
+    if (!el) return;
+    const wrap = el.parentElement;
+    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    const noOverflow = el.scrollWidth <= el.clientWidth + 1;
+    wrap.classList.toggle('end', atEnd || noOverflow);
+  });
+}
+['#fSubject', '#fStatus'].forEach(sel => {
+  const el = $(sel);
+  if (el) el.addEventListener('scroll', updateChipArrows, { passive: true });
+});
+
+function setFilter(kind, val) {
+  if (kind === 'subject') S.filterSubject = val; else S.filterStatus = val;
+  renderProjects();
+  buzz(8);
+}
+
+function projectMenu(id) {
+  const p = PROJECTS.find(x => x.id === id);
+  if (!p) return;
+  $('#sheetTitle').textContent = '项目操作';
+  $('#sheetBody').innerHTML = `
+    <div class="field"><label>项目学科</label>
+      <div class="pickrow" id="mSubj">${Object.keys(SUBJECTS).map(k => `
+        <button class="pickrole ${p.subject === k ? 'on' : ''}" data-k="${k}">${k}</button>`).join('')}</div>
+    </div>
+    <div class="field"><label>项目名称</label>
+      <input id="mName" value="${esc(p.name)}"></div>`;
+  $('#sheetBody').querySelectorAll('#mSubj .pickrole').forEach(b => {
+    b.onclick = () => {
+      p.subject = b.dataset.k;
+      $('#sheetBody').querySelectorAll('#mSubj .pickrole').forEach(x => x.classList.toggle('on', x === b));
+    };
+  });
+  $('#sheetFoot').innerHTML = `
+    <button class="btn" style="color:#fca5a5;border-color:#3a2226" onclick="deleteProject('${p.id}')">删除项目</button>
+    <button class="btn primary" onclick="saveProjectMenu('${p.id}')">保存</button>`;
+  openSheet();
+}
+function saveProjectMenu(id) {
+  const p = PROJECTS.find(x => x.id === id);
+  const v = $('#mName').value.trim();
+  if (v) p.name = v;
+  closeSheet();
+  renderProjects();
+  toast('项目已更新');
+}
+function deleteProject(id) {
+  const i = PROJECTS.findIndex(x => x.id === id);
+  if (i < 0) return;
+  if (PROJECTS[i].id === S.pid) { S.pid = null; }
+  PROJECTS.splice(i, 1);
+  closeSheet();
+  renderProjects();
+  toast('已删除项目');
+}
+
+function newProject() {
+  const subjects = Object.keys(SUBJECTS);
+  let pick = '数学';
+  $('#sheetTitle').textContent = '新建错题项目';
+  $('#sheetBody').innerHTML = `
+    <div class="field"><label>学科</label>
+      <div class="pickrow" id="nSubj">${subjects.map(k => `
+        <button class="pickrole ${k === pick ? 'on' : ''}" data-k="${k}">${k}</button>`).join('')}</div>
+    </div>
+    <div class="field"><label>日期</label>
+      <input type="date" id="nDate" value="${TODAY}"></div>
+    <div class="field"><label>项目名称（可不填，自动生成）</label>
+      <input id="nName" placeholder="例如：期中复习 · 二次函数"></div>`;
+  $('#sheetBody').querySelectorAll('#nSubj .pickrole').forEach(b => {
+    b.onclick = () => {
+      pick = b.dataset.k;
+      $('#sheetBody').querySelectorAll('#nSubj .pickrole').forEach(x => x.classList.toggle('on', x === b));
+    };
+  });
+  $('#sheetFoot').innerHTML = `
+    <button class="btn" onclick="closeSheet()">取消</button>
+    <button class="btn primary" onclick="createProject()">创建并开始收图</button>`;
+  window.__newPick = () => pick;
+  openSheet();
+}
+
+function createProject() {
+  const subject = window.__newPick ? window.__newPick() : '数学';
+  const date = $('#nDate').value || TODAY;
+  const name = $('#nName').value.trim() || (subject + ' · ' + fmtDate(date) + ' 错题');
+  const p = mkProject({ date, subject, name });
+  PROJECTS.unshift(p);
+  closeSheet();
+  renderProjects();
+  openProject(p.id);
+  toast('已创建项目，开始收图吧');
+}
+
+/* =====================================================================
+   导航
+   ===================================================================== */
+const SCREENS = {
+  projects: { title: '错题项目', sub: '', step: -1 },
+  upload:   { title: '① 上传错题图片', sub: '拍照或选相册，自动传到电脑', step: 0 },
+  ocr:      { title: '② 识别错题', sub: 'AI 逐张识别，提取题干和答案', step: 1 },
+  review:   { title: '③ 审核错题', sub: '确认无误后生成 Word 错题集', step: 2 },
+  build:    { title: '④ 生成 Word', sub: '正在排版错题集', step: 3 },
+  done:     { title: '错题集已生成', sub: '', step: 3 },
+};
+
+function go(name, _noPush) {
+  if (!_noPush && S.stack[S.stack.length - 1] !== name) S.stack.push(name);
+  S.screen = name;
+  $$('.screen').forEach(el => el.classList.toggle('active', el.id === 'scr-' + name));
+  const m = SCREENS[name];
+  const p = S.pid ? cp() : null;
+  $('#scrTitle').textContent = m.title;
+  $('#scrSub').textContent = p && name !== 'projects'
+    ? `${p.subject} · ${fmtDate(p.date)} · ${p.name}`
+    : (name === 'projects' ? `${fmtDate(TODAY)} · 共 ${PROJECTS.length} 个项目` : m.sub);
+
+  const inFlow = name !== 'projects';
+  $('#backBtn').classList.toggle('hide', !inFlow);
+  $('#menuBtn').classList.toggle('hide', inFlow);
+  $('#stepper').classList.toggle('hide', !inFlow);
+  paintStepper(name);
+  renderDock();
+  $('#main').scrollTop = 0;
+  if (name === 'projects') renderProjects();
+  buzz(8);
+}
+
+function back() {
+  if (S.screen === 'build') return;
+  if (S.stack.length <= 1) return;
+  S.stack.pop();
+  const prev = S.stack[S.stack.length - 1];
+  if (prev === 'projects') S.pid = null;
+  if (prev === 'review') renderReview();
+  if (prev === 'ocr') renderOcr();
+  if (prev === 'upload') renderQueue();
+  if (prev === 'done') paintDone();
+  go(prev, true);
+}
+
+function paintStepper(name) {
+  const cur = SCREENS[name].step;
+  $$('#stepper .st').forEach(el => {
+    const i = +el.dataset.i;
+    const done = i < cur || name === 'done';
+    el.classList.toggle('on', i === cur && name !== 'done');
+    el.classList.toggle('done', done);
+    el.querySelector('.bub').textContent = done ? '✓' : String(i + 1);
+  });
+}
+
+function openSide() { $('#shell').classList.add('sideopen'); }
+function closeSide() { $('#shell').classList.remove('sideopen'); }
+
+/* 打开项目：带着数据进入对应步骤 */
+function openProject(id) {
+  const p = PROJECTS.find(x => x.id === id);
+  if (!p) return;
+  S.pid = id;
+  S.items = p.items;
+  S.questions = p.questions;
+  S.groupCursor = p.items.length % 3;
+  S.stack = ['projects'];
+  const pr = progressOf(p);
+  if (pr.state === 'todo') { renderQueue(); go('upload'); }
+  else if (pr.state === 'prog') { renderQueue(); renderOcr(); go('ocr'); }
+  else if (pr.state === 'review') { renderReview(); go('review'); }
+  else { paintDone(); go('done'); }
+}
+
+/* =====================================================================
+   ① 收图
+   ===================================================================== */
+$('#seg').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  S.mode = b.dataset.mode;
+  $$('#seg button').forEach(x => x.classList.toggle('on', x.dataset.mode === S.mode));
+  paintModeHint();
+  buzz(8);
+});
+function paintModeHint() {
+  $('#modeHint').textContent = S.mode === 'snap'
+    ? '裁好的一张错题 → 自动识别，直接进这个项目的错题集'
+    : '整页试卷 → 上传后同样会走识别，识别完可以排除不需要的题';
+}
+paintModeHint();
+
+$('#inCam').addEventListener('change', onPick);
+$('#inPick').addEventListener('change', onPick);
+function onPick(e) {
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  if (files.length) addFiles(files);
+}
+
+const GROUP_SEQ = [
+  { nums: [3, 5], qs: [0, 1] },
+  { nums: [8], qs: [2] },
+  { nums: [10], qs: [3] },
+];
+function nextGroup() {
+  const g = GROUP_SEQ[S.groupCursor % GROUP_SEQ.length];
+  S.groupCursor++;
+  return g;
+}
+
+function addFiles(files) {
+  files.forEach(f => {
+    const item = {
+      id: ++UID, name: f.name || 'photo.jpg', thumb: URL.createObjectURL(f),
+      status: 'upload', progress: 0, err: '', qids: [], nums: [], ocrP: 0,
+      group: nextGroup(),
+    };
+    S.items.push(item);
+    renderQueue();
+    runUpload(item);
+  });
+  buzz(10);
+}
+
+function addSamples() {
+  ['IMG_2346.jpg', 'IMG_2347.jpg', 'IMG_2348.jpg'].forEach(n => {
+    const item = {
+      id: ++UID, name: n, thumb: mockThumb(S.items.length), status: 'upload',
+      progress: 0, err: '', qids: [], nums: [], ocrP: 0, group: nextGroup(),
+    };
+    S.items.push(item);
+    renderQueue();
+    runUpload(item);
+  });
+  buzz(10);
+  toast('已加入 3 张示例图片');
+}
+
+async function runUpload(item) {
+  item.status = 'upload';
+  item.progress = 0;
+  const step = 7 + Math.random() * 6;
+  await new Promise(res => {
+    const timer = setInterval(() => {
+      item.progress = Math.min(100, item.progress + step);
+      renderQueueItem(item);
+      if (item.progress >= 100) { clearInterval(timer); res(); }
+    }, 90);
+  });
+  item.status = 'ocr';
+  item.ocrP = 0;
+  renderQueueItem(item);
+  renderOcr();
+  startOcr(item);
+}
+
+async function startOcr(item) {
+  const total = 900 + Math.random() * 900;
+  const t0 = performance.now();
+  await new Promise(res => {
+    const timer = setInterval(() => {
+      item.ocrP = Math.min(100, ((performance.now() - t0) / total) * 100);
+      renderOcrItem(item);
+      renderQueueItem(item);
+      if (item.ocrP >= 100) { clearInterval(timer); res(); }
+    }, 80);
+  });
+  item.status = 'done';
+  item.nums = item.group.nums.slice();
+  const pool = POOL[(cp() && cp().subject) || '数学'] || POOL['数学'];
+  item.group.qs.forEach((qi, k) => {
+    const t = pool[qi % pool.length];
+    S.questions.push({
+      id: ++UID, num: item.nums[k] || String(S.questions.length + 1),
+      text: t.text, wrong: t.wrong, correct: t.correct,
+      steps: (t.steps || []).slice(), analysis: t.analysis, takeaway: t.takeaway,
+      src: item.id, srcName: item.name,
+    });
+  });
+  renderQueueItem(item);
+  renderOcr();
+  renderDock();
+  buzz(14);
+  if (S.items.length && S.items.every(x => x.status === 'done') && S.screen === 'ocr') {
+    toast('全部识别完成，共 ' + S.questions.length + ' 道错题');
+  }
+}
+
+/* ---------- 上传队列渲染 ---------- */
+function renderQueue() {
+  const wrap = $('#queueWrap');
+  const has = S.items.length > 0;
+  wrap.style.display = has ? 'block' : 'none';
+  $('#pickBig').style.display = has ? 'none' : 'block';
+  $('#seg').style.display = has ? 'none' : 'flex';
+  $('#modeHint').style.display = has ? 'none' : 'block';
+  const q = $('#queue');
+  q.innerHTML = '';
+  S.items.forEach(it => {
+    const el = document.createElement('div');
+    el.className = 'item';
+    el.id = 'item-' + it.id;
+    q.appendChild(el);
+    renderQueueItem(it);
+  });
+  renderQueueSum();
+}
+
+function renderQueueItem(it) {
+  const el = document.getElementById('item-' + it.id);
+  if (!el) return;
+  let chip, barPct, barCls = '';
+  if (it.status === 'upload') {
+    chip = `<span class="chip run"><span class="spin"></span>上传中 ${Math.round(it.progress)}%</span>`;
+    barPct = it.progress;
+  } else if (it.status === 'ocr') {
+    chip = `<span class="chip run"><span class="spin"></span>识别中 ${Math.round(it.ocrP)}%</span>`;
+    barPct = it.ocrP; barCls = 'warn';
+  } else if (it.status === 'done') {
+    chip = `<span class="chip ok">✓ 已识别 · 第 ${it.nums.join('、')} 题</span>`;
+    barPct = 100;
+  } else {
+    chip = `<span class="chip err">✗ ${esc(it.err || '失败')}</span>`;
+    barPct = 100; barCls = 'err';
+  }
+  el.innerHTML = `
+    <div class="thumb">
+      <img src="${it.thumb}" alt="">
+      ${it.status === 'upload' ? `<div class="pct">${Math.round(it.progress)}%</div>` : ''}
+    </div>
+    <div class="imeta">
+      <div class="iname">${esc(it.name)}</div>
+      ${chip}
+      <div class="bar ${barCls}"><i style="width:${barPct}%"></i></div>
+    </div>
+    <button class="del" onclick="removeItem(${it.id})">✕</button>`;
+  renderQueueSum();
+}
+
+function renderQueueSum() {
+  const el = $('#queueSum');
+  if (!el) return;
+  const n = S.items.length;
+  if (!n) { el.textContent = ''; return; }
+  el.textContent = `共 ${n} 张 · 已传 ${S.items.filter(x => x.status !== 'upload').length} · 已识别 ${S.items.filter(x => x.status === 'done').length}`;
+}
+
+function removeItem(id) {
+  if (S.building) return;
+  let i = S.items.findIndex(x => x.id === id);
+  if (i >= 0) S.items.splice(i, 1);
+  for (let k = S.questions.length - 1; k >= 0; k--) {
+    if (S.questions[k].src === id) S.questions.splice(k, 1);
+  }
+  renderQueue(); renderOcr(); renderReview(); renderDock();
+  buzz(10);
+}
+
+/* =====================================================================
+   ② 识别
+   ===================================================================== */
+function renderOcr() {
+  const list = $('#ocrList');
+  if (!list) return;
+  if (!S.items.length) {
+    list.innerHTML = emptyBox('还没有图片', '回到上一步上传错题图片');
+  } else {
+    list.innerHTML = '';
+    S.items.forEach(it => {
+      const el = document.createElement('div');
+      el.className = 'item';
+      el.id = 'ocr-' + it.id;
+      list.appendChild(el);
+      renderOcrItem(it);
+    });
+  }
+  paintOcrOverview();
+}
+
+function renderOcrItem(it) {
+  const el = document.getElementById('ocr-' + it.id);
+  if (!el) return;
+  let chip, barPct, barCls = '', extra = '';
+  if (it.status === 'upload') {
+    chip = `<span class="chip wait">排队中 · 先传完</span>`; barPct = 0;
+  } else if (it.status === 'ocr') {
+    chip = `<span class="chip run"><span class="spin"></span>识别中 ${Math.round(it.ocrP)}%</span>`;
+    barPct = it.ocrP; barCls = 'warn';
+    extra = `<div class="shimmer" style="width:78%;margin-top:8px"></div>
+             <div class="shimmer" style="width:54%;margin-top:6px"></div>`;
+  } else if (it.status === 'done') {
+    chip = `<span class="chip ok">✓ 识别出 ${it.nums.length} 题 · 第 ${it.nums.join('、')} 题</span>`;
+    barPct = 100;
+  } else {
+    chip = `<span class="chip err">✗ 识别失败</span>`; barPct = 100; barCls = 'err';
+  }
+  el.innerHTML = `
+    <div class="thumb"><img src="${it.thumb}" alt=""></div>
+    <div class="imeta">
+      <div class="iname">${esc(it.name)}</div>
+      ${chip}
+      <div class="bar ${barCls}" style="margin-top:2px"><i style="width:${barPct}%"></i></div>
+      ${extra}
+    </div>
+    ${it.status === 'err' ? `<button class="del" onclick="retryItem(${it.id})">重</button>` : ''}`;
+}
+
+function retryItem(id) {
+  const it = S.items.find(x => x.id === id);
+  if (!it) return;
+  it.status = 'ocr'; it.ocrP = 0;
+  renderOcrItem(it); paintOcrOverview(); renderDock();
+  startOcr(it);
+}
+
+function paintOcrOverview() {
+  const total = S.items.length;
+  const done = S.items.filter(x => x.status === 'done').length;
+  const pending = S.items.filter(x => x.status === 'upload' || x.status === 'ocr').length;
+  $('#ocrDoneN').textContent = done;
+  $('#ocrTotalN').textContent = total;
+  $('#ocrQN').textContent = S.questions.length + ' 题';
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  $('#ocrBar').style.width = pct + '%';
+  $('#ocrTip').textContent = !total ? '还没有图片'
+    : pending ? `还有 ${pending} 张正在识别，先别离开这一步`
+    : `全部识别完成，共 ${S.questions.length} 道错题`;
+}
+
+/* =====================================================================
+   ③ 审核
+   ===================================================================== */
+function renderReview() {
+  const list = $('#reviewList');
+  if (!list) return;
+  $('#rvN').textContent = S.questions.length;
+  const srcCount = new Set(S.questions.map(q => q.src)).size;
+  $('#rvSrc').textContent = `${srcCount} 张图`;
+  if (!S.questions.length) {
+    list.innerHTML = emptyBox('还没有识别出题目', '先回到上一步识别图片');
+    renderDock(); return;
+  }
+  list.innerHTML = S.questions.map(q => `
+    <div class="qcard" id="q-${q.id}">
+      <div class="qhead">
+        <span class="qnum">第 ${esc(q.num)} 题</span>
+        <span class="src">${esc(q.srcName || '')}</span>
+      </div>
+      <div class="qtext">${esc(q.text)}</div>
+      <div class="answers">
+        <div class="ans wrong"><div class="k">我的答案</div><div class="v">${esc(q.wrong || '—')}</div></div>
+        <div class="ans right"><div class="k">正确答案</div><div class="v">${esc(q.correct || '—')}</div></div>
+      </div>
+      <div class="more">
+        ${q.steps && q.steps.length ? `<div class="row"><b>解题步骤</b><ol>${q.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>` : ''}
+        ${q.analysis ? `<div class="row"><b>错因</b>${esc(q.analysis)}</div>` : ''}
+        ${q.takeaway ? `<div class="row"><b>要点</b>${esc(q.takeaway)}</div>` : ''}
+      </div>
+      <div class="qacts">
+        <button class="open-btn" onclick="toggleQ(${q.id})">展开解析</button>
+        <button onclick="editQ(${q.id})">编辑</button>
+        <button onclick="delQ(${q.id})">排除</button>
+      </div>
+    </div>`).join('');
+  renderDock();
+}
+
+function toggleQ(id) {
+  const el = document.getElementById('q-' + id);
+  if (!el) return;
+  el.classList.toggle('open');
+  el.querySelector('.open-btn').textContent = el.classList.contains('open') ? '收起' : '展开解析';
+}
+
+function delQ(id) {
+  const i = S.questions.findIndex(q => q.id === id);
+  if (i >= 0) S.questions.splice(i, 1);
+  renderReview();
+  toast('已从这次错题集里排除');
+  buzz(10);
+}
+
+function editQ(id) {
+  const q = S.questions.find(x => x.id === id);
+  if (!q) return;
+  $('#sheetTitle').textContent = `编辑 · 第 ${q.num} 题`;
+  $('#sheetBody').innerHTML = `
+    <div class="field"><label>题干</label><textarea id="f_text" rows="3">${esc(q.text)}</textarea></div>
+    <div class="field"><label>我的答案</label><input id="f_wrong" value="${esc(q.wrong)}"></div>
+    <div class="field"><label>正确答案</label><input id="f_correct" value="${esc(q.correct)}"></div>
+    <div class="field"><label>错因分析</label><textarea id="f_analysis" rows="2">${esc(q.analysis)}</textarea></div>
+    <div class="field"><label>要点 / 口诀</label><input id="f_takeaway" value="${esc(q.takeaway)}"></div>`;
+  $('#sheetFoot').innerHTML = `
+    <button class="btn" onclick="closeSheet()">取消</button>
+    <button class="btn primary" onclick="saveQ(${id})">保存</button>`;
+  openSheet();
+}
+
+function saveQ(id) {
+  const q = S.questions.find(x => x.id === id);
+  if (!q) return;
+  q.text = $('#f_text').value.trim();
+  q.wrong = $('#f_wrong').value.trim();
+  q.correct = $('#f_correct').value.trim();
+  q.analysis = $('#f_analysis').value.trim();
+  q.takeaway = $('#f_takeaway').value.trim();
+  closeSheet();
+  renderReview();
+  toast('已保存修改');
+  buzz(12);
+}
+
+/* =====================================================================
+   ④ 生成 Word
+   ===================================================================== */
+const BUILD_STEPS = [
+  { t: '校验错题数据', d: 380, s: () => `${S.questions.length} 题 · 数据合法` },
+  { t: '合并今日已有错题', d: 520, s: () => `去重后 ${S.questions.length} 题` },
+  { t: '排版错题集正文', d: 820, s: () => '重做练习版（不含答案）' },
+  { t: '写入插图', d: 460, s: () => `${new Set(S.questions.map(q => q.src)).size} 张原图` },
+  { t: '导出 Word 文档', d: 720, s: () => '生成 2 份：错题集 + 错题数据' },
+];
+
+async function buildDoc() {
+  if (S.building) return;
+  const p = cp();
+  if (!p) return;
+  S.building = true;
+  S.buildLog = [];
+  const t0 = performance.now();
+  go('build');
+  $('#buildSteps').innerHTML = BUILD_STEPS.map((b, i) => `
+    <div class="bstep pend" id="bs-${i}">
+      <span class="bdot">${i + 1}</span>
+      <div><div class="bt">${b.t}</div><div class="bs">等待中</div></div>
+    </div>`).join('');
+  $('#buildLog').innerHTML = '';
+  $('#bdBar').style.width = '0%';
+  $('#bdPct').textContent = '0%';
+  addLog('开始生成「' + p.name + '」错题集…');
+
+  const totalD = BUILD_STEPS.reduce((a, b) => a + b.d, 0);
+  let acc = 0;
+  for (let i = 0; i < BUILD_STEPS.length; i++) {
+    const b = BUILD_STEPS[i];
+    const el = document.getElementById('bs-' + i);
+    el.className = 'bstep run';
+    el.querySelector('.bdot').innerHTML = '<span class="spin"></span>';
+    el.querySelector('.bs').textContent = '处理中…';
+    $('#bdWhich').textContent = b.t;
+    const start = performance.now();
+    await new Promise(res => {
+      const timer = setInterval(() => {
+        const t = Math.min(1, (performance.now() - start) / b.d);
+        const pct = Math.round(((acc + t * b.d) / totalD) * 100);
+        $('#bdBar').style.width = pct + '%';
+        $('#bdPct').textContent = pct + '%';
+        if (t >= 1) { clearInterval(timer); res(); }
+      }, 60);
+    });
+    acc += b.d;
+    el.className = 'bstep done';
+    el.querySelector('.bdot').textContent = '✓';
+    el.querySelector('.bs').textContent = b.s() + ' · ' + (b.d / 1000).toFixed(1) + 's';
+    addLog('✓ ' + b.t + ' — ' + b.s(), true);
+  }
+
+  const secs = Math.max(1, Math.round((performance.now() - t0) / 1000));
+  p.buildSecs = secs;
+  p.builtAt = Date.now();
+  S.building = false;
+  $('#bdBar').style.width = '100%';
+  $('#bdPct').textContent = '100%';
+  $('#bdWhich').textContent = '已完成';
+  addLog('全部完成，用时 ' + secs + ' 秒', true);
+  buzz(20);
+  await sleep(480);
+  paintDone();
+  S.stack = ['projects'];
+  go('done');
+}
+
+function addLog(line, ok) {
+  S.buildLog.push(line);
+  const box = $('#buildLog');
+  const time = new Date().toTimeString().slice(0, 8);
+  box.innerHTML += `<div class="${ok ? 'ok' : ''}">[${time}] ${esc(line)}</div>`;
+  box.scrollTop = box.scrollHeight;
+}
+
+function paintDone() {
+  const p = cp();
+  if (!p) return;
+  const imgs = new Set(S.questions.map(q => q.src)).size;
+  $('#doneSub').textContent = `${p.subject} · ${fmtDate(p.date)} · ${S.questions.length} 题 · ${imgs} 张图 · 耗时 ${p.buildSecs || 3} 秒`;
+  $('#donePath').textContent = `02_错题文件/${p.date}/文档`;
+  $('#f1name').textContent = `错题集_${compactDate(p.date)}.docx`;
+  $('#f2name').textContent = `错题数据_${compactDate(p.date)}.docx`;
+  $('#f1n').textContent = S.questions.length;
+  const topics = [...new Set(S.questions.map(q => (q.takeaway || '').slice(0, 12)).filter(Boolean))].slice(0, 4);
+  $('#doneTopics').innerHTML = (topics.length ? topics : ['待补充'])
+    .map(t => `<span class="chip wait">${esc(t)}</span>`).join('');
+
+  const rows = [
+    ['学科', p.subject],
+    ['日期', fmtDate(p.date)],
+    ['图片', `${imgs} 张`],
+    ['错题', `${S.questions.length} 题`],
+    ['生成耗时', `${p.buildSecs || 3} 秒`],
+    ['存放位置', `02_错题文件/${p.date}/文档`],
+  ];
+  $('#doneInfo').innerHTML = rows.map(([k, v]) => `
+    <div class="irow"><span class="ik">${k}</span><span class="iv">${esc(v)}</span></div>`).join('');
+  renderDock();
+}
+
+/* ---------- 预览 / 下载 ---------- */
+function previewDoc(kind) {
+  const p = cp();
+  $('#sheetTitle').textContent = (kind === 'set' ? `错题集_${compactDate(p.date)}.docx` : `错题数据_${compactDate(p.date)}.docx`) + '（预览）';
+  const body = kind === 'set'
+    ? `<div class="docpage">${S.questions.map(q => `
+        <div class="dq">
+          <span class="dn">第 ${esc(q.num)} 题</span>
+          <div>${esc(q.text)}</div>
+          <div class="dline"></div>
+          <div class="dline"></div>
+        </div>`).join('')}</div>
+       <div style="font-size:11px;color:var(--mut);line-height:1.7;margin-bottom:6px">
+         重做练习版：只印题干和答题横线，不含答案和解析，可以直接打印给孩子重做。
+       </div>`
+    : `<div class="docpage">${S.questions.map(q => `
+        <div class="dq">
+          <span class="dn">第 ${esc(q.num)} 题</span>
+          <div>${esc(q.text)}</div>
+          <div style="margin-top:6px;color:#8a5a00">✗ 我的答案：${esc(q.wrong)}</div>
+          <div style="color:#1b6b3a">✓ 正确答案：${esc(q.correct)}</div>
+          ${q.steps && q.steps.length ? `<div style="margin-top:4px;font-size:12px">${q.steps.map((s, i) => `${i + 1}. ${esc(s)}`).join('<br>')}</div>` : ''}
+          ${q.analysis ? `<div style="margin-top:4px;font-size:12px;color:#4a4f57">错因：${esc(q.analysis)}</div>` : ''}
+        </div>`).join('')}
+       </div>`;
+  $('#sheetBody').innerHTML = body;
+  $('#sheetFoot').innerHTML = `
+    <button class="btn" onclick="closeSheet()">关闭</button>
+    <button class="btn primary" onclick="downloadDoc('${kind}')">下载</button>`;
+  openSheet();
+}
+
+function downloadDoc(kind) {
+  const p = cp();
+  const title = (kind === 'set' ? '错题集_' : '错题数据_') + compactDate(p.date);
+  const rows = S.questions.map(q => {
+    if (kind === 'set') {
+      return `<h3>第 ${esc(q.num)} 题</h3><p>${esc(q.text)}</p><p>答：________________________________________</p>`;
+    }
+    return `<h3>第 ${esc(q.num)} 题</h3><p>${esc(q.text)}</p>
+      <p><b>我的答案：</b>${esc(q.wrong)}　<b>正确答案：</b>${esc(q.correct)}</p>
+      ${q.steps && q.steps.length ? `<p><b>步骤：</b>${q.steps.map(esc).join(' → ')}</p>` : ''}
+      ${q.analysis ? `<p><b>错因：</b>${esc(q.analysis)}</p>` : ''}`;
+  }).join('');
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">
+    <head><meta charset="utf-8"><title>${title}</title></head>
+    <body style="font-family:'Microsoft YaHei';font-size:12pt;line-height:1.8">${rows}</body></html>`;
+  const blob = new Blob(['\ufeff' + html], { type: 'application/msword' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = title + '_演示.doc';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  toast('演示文件已下载（真机由服务器生成 .docx）');
+}
+
+/* =====================================================================
+   底部 dock
+   ===================================================================== */
+function renderDock() {
+  const box = $('#dockInner');
+  const total = S.items.length;
+  const doneItems = S.items.filter(x => x.status === 'done').length;
+  const allDone = total > 0 && doneItems === total;
+
+  if (S.screen === 'projects') {
+    const desktop = window.matchMedia('(min-width:960px)').matches;
+    box.innerHTML = desktop ? '' : `<button class="btn primary" onclick="newProject()">＋ 新建错题项目</button>`;
+    $('#dock').classList.toggle('hide', desktop);
+    return;
+  }
+  if (S.screen === 'upload') {
+    box.innerHTML = total
+      ? `<button class="btn primary" onclick="${allDone ? `nextFromUpload()` : `go('ocr')`}">${allDone
+          ? `下一步：审核（${S.questions.length} 题）→`
+          : `查看识别进度（${doneItems}/${total}）→`}</button>`
+      : '';
+  } else if (S.screen === 'ocr') {
+    box.innerHTML = allDone
+      ? `<button class="btn primary" onclick="renderReview();go('review')">查看识别结果（${S.questions.length} 题）→</button>
+         <button class="btn text" onclick="go('upload')"><u>＋ 再传几张</u></button>`
+      : `<button class="btn primary" disabled><span class="spin"></span> 识别中 ${doneItems}/${total} 张…</button>
+         <button class="btn text" onclick="go('upload')"><u>＋ 再传几张</u></button>`;
+  } else if (S.screen === 'review') {
+    const n = S.questions.length;
+    box.innerHTML = n
+      ? `<button class="btn primary" onclick="buildDoc()">✅ 确认无误，生成 Word（${n} 题）</button>
+         <button class="btn text" onclick="go('ocr')"><u>← 回去看识别结果</u></button>`
+      : `<button class="btn" onclick="go('upload')">← 回去上传图片</button>`;
+  } else if (S.screen === 'build') {
+    box.innerHTML = `<div class="dock-note">正在生成，请别关掉页面…</div>`;
+  } else if (S.screen === 'done') {
+    box.innerHTML = `
+      <div class="sub">
+        <button class="btn" onclick="downloadDoc('set')">📄 下载错题集</button>
+        <button class="btn" onclick="downloadDoc('data')">📝 下载错题数据</button>
+      </div>
+      <button class="btn primary" onclick="toast('下一步「出练习」的设计等你确认后再做')">📝 下一步：出练习</button>
+      <button class="btn text" onclick="backToProjects()"><u>← 返回项目列表</u></button>`;
+  }
+  $('#dock').classList.toggle('hide', !box.innerHTML.trim());
+}
+
+function nextFromUpload() { renderReview(); go('review'); }
+function backToProjects() { S.pid = null; S.stack = ['projects']; go('projects', true); }
+
+/* ---------- 弹层 / toast ---------- */
+function openSheet() { $('#sheet').classList.add('on'); }
+function closeSheet() { $('#sheet').classList.remove('on'); }
+
+let toastTimer = null;
+function toast(msg, bad) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = 'toast on' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast' + (bad ? ' bad' : ''); }, 2200);
+}
+
+function emptyBox(title, sub) {
+  return `<div class="empty">${esc(title)}<br><span style="font-size:11.5px">${esc(sub)}</span></div>`;
+}
+
+/* ---------- 启动 ---------- */
+let rzTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(rzTimer);
+  rzTimer = setTimeout(() => {
+    renderDock();
+    if (S.screen === 'projects') renderProjects();
+  }, 150);
+});
+go('projects');
+</script>
+</body>
+</html>
