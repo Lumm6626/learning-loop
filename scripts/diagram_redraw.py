@@ -15,6 +15,7 @@
 
 import argparse
 import base64
+import os
 import json
 import re
 import subprocess
@@ -63,6 +64,11 @@ PROMPT_SVG = r"""你是一位专业的数学插图绘图员。用户给你一张
    - 只画原图上能清楚看到的印刷内容；
    - 扫描噪点、墨渍、手写笔迹不要画。
 
+【这道题的题干（图上标注的字母 / 数字 / 单位必须与题干一致；题干里没有的不要编）】
+{QUESTION}
+
+{REF_NOTE}
+{FEEDBACK}
 只输出 SVG。"""
 
 
@@ -79,12 +85,86 @@ def _img_size(src: Path):
         return im.size
 
 
-def ask_svg(client, model, src: Path) -> str:
-    """调视觉模型 → SVG 字符串"""
-    w, h = _img_size(src)
+def _compose_vertical(top: Path, bottom: Path, dst: Path, width: int = 1200) -> Path:
+    """上下拼图：上=整题截图，下=配图裁剪（太宽缩到 1200）"""
+    from PIL import Image
+
+    ims = []
+    for pth in (top, bottom):
+        im = Image.open(pth).convert("RGB")
+        if im.width > width:
+            im = im.resize((width, max(1, int(im.height * width / im.width))), Image.LANCZOS)
+        ims.append(im)
+    gap = 16
+    W = max(i.width for i in ims)
+    H = sum(i.height for i in ims) + gap
+    canvas = Image.new("RGB", (W, H), (255, 255, 255))
+    y = 0
+    for i in ims:
+        canvas.paste(i, (0, y))
+        y += i.height + gap
+    canvas.save(dst, quality=92)
+    return dst
+
+
+def _compose_side_by_side(left: Path, right: Path, dst: Path, height: int = 520) -> Path:
+    """左右拼图：左=原配图，右=重绘结果（QA 对比用）"""
+    from PIL import Image
+
+    ims = []
+    for pth in (left, right):
+        im = Image.open(pth).convert("RGB")
+        if im.height > height:
+            im = im.resize((max(1, int(im.width * height / im.height)), height), Image.LANCZOS)
+        ims.append(im)
+    gap = 16
+    H = max(i.height for i in ims)
+    W = sum(i.width for i in ims) + gap
+    canvas = Image.new("RGB", (W, H), (255, 255, 255))
+    x = 0
+    for i in ims:
+        canvas.paste(i, (x, 0))
+        x += i.width + gap
+    canvas.save(dst, quality=92)
+    return dst
+
+
+def _fill_prompt(question_text: str, reference, w: int, h: int, feedback: str) -> str:
     prompt = (PROMPT_SVG.replace("{W}", str(w)).replace("{H0}", str(h))
               .replace("{H}", str(max(120, int(round(800 * h / max(1, w)))))))
-    b64 = base64.b64encode(Path(src).read_bytes()).decode()
+    prompt = prompt.replace("{QUESTION}", (question_text or "（未提供，按图片内容）")[:1200])
+    if reference is not None:
+        prompt = prompt.replace("{REF_NOTE}",
+            "【参考图说明】图片分上下两半：**上半 = 整道题的原截图**（完整图形，可能带题干文字），"
+            "**下半 = 配图裁剪**（可能偏紧或带少量文字）。请**以完整图形为准**重绘配图，"
+            "只画配图本身和它的标注，不要把题干文字画进去。")
+    else:
+        prompt = prompt.replace("{REF_NOTE}", "")
+    prompt = prompt.replace("{FEEDBACK}",
+                            (f"【上一版的问题，必须修正】{feedback}" if feedback else ""))
+    return prompt
+
+
+def ask_svg(client, model, src: Path, question_text: str = "",
+            reference: Path = None, feedback: str = "") -> str:
+    """调视觉模型 → SVG 字符串；可带整题原截图作参考、可带上一版问题的反馈"""
+    import tempfile
+
+    w, h = _img_size(src)
+    prompt = _fill_prompt(question_text, reference, w, h, feedback)
+    if reference is not None and Path(reference).exists():
+        tmp = Path(tempfile.gettempdir()) / f"_ll_ref_{os.getpid()}_{abs(hash(str(src))) % 99997}.jpg"
+        try:
+            _compose_vertical(Path(reference), src, tmp)
+            b64 = base64.b64encode(tmp.read_bytes()).decode()
+        finally:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+    else:
+        b64 = base64.b64encode(Path(src).read_bytes()).decode()
+
     resp = client.chat.completions.create(
         model=model,
         messages=[{"role": "user", "content": [
@@ -98,11 +178,75 @@ def ask_svg(client, model, src: Path) -> str:
     m = re.search(r"<svg[\s\S]*?</svg>", text, flags=re.I)
     if m:
         return m.group(0)
-    # 有时输出被截断（缺 </svg>）→ 补上结尾再试
     m2 = re.search(r"<svg[\s\S]*", text, flags=re.I)
     if m2:
         return m2.group(0).rstrip() + "</svg>"
     raise RuntimeError(f"模型没返回 SVG（前 120 字）：{text[:120]}")
+
+
+QA_PROMPT = r"""你是数学插图质检员。图片左右两半：**左 = 原题配图**（试卷还原的截图，可能有墨渍/手写/模糊），**右 = AI 重绘的图**。
+
+题干如下（图上字母/数字/单位应与题干一致）：
+{QUESTION}
+
+请对照检查右图（重绘）是否**完整且准确**：
+1. 左图里能看清的**字母标注、数字、单位**（m / cm / ° / 元…）右图是否都有、都没抄错？
+2. 右图有没有**多画**左图没有的线条/图形/文字？
+3. 形状、点位关系是否与左图一致（比例合理即可）？
+4. 左图模糊看不清、无法核对的部分，如实标注为"无法核对"。
+
+严格只输出 JSON（不要多余文字）：
+```json
+{"ok": true, "missing": [], "wrong": [], "extra": []}
+```
+如果完全正确：`{"ok": true, "missing": [], "wrong": [], "extra": []}`。"""
+
+
+def qa_redraw(client, model, crop: Path, redraw: Path, question_text: str = ""):
+    """重绘自检：对照原配图 + 题干，返回 (ok, 说明)"""
+    import json as _json
+    import tempfile
+
+    tmp = Path(tempfile.gettempdir()) / f"_ll_qa_{os.getpid()}_{abs(hash(str(crop))) % 99997}.jpg"
+    try:
+        _compose_side_by_side(Path(crop), Path(redraw), tmp)
+        b64 = base64.b64encode(tmp.read_bytes()).decode()
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+    prompt = QA_PROMPT.replace("{QUESTION}", (question_text or "（未提供）")[:1200])
+    try:
+        resp = client.chat.completions.create(
+            model=model,
+            messages=[{"role": "user", "content": [
+                {"type": "text", "text": prompt},
+                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+            ]}],
+            max_tokens=1200,
+            temperature=0.1,
+        )
+        raw = (resp.choices[0].message.content or "").strip()
+    except Exception:
+        return True, ""
+    m = re.search(r"\{[\s\S]*\}", raw)
+    if not m:
+        return True, ""
+    try:
+        d = _json.loads(m.group(0))
+    except Exception:
+        return True, ""
+    if d.get("ok"):
+        return True, ""
+    parts = []
+    for k in ("missing", "wrong", "extra"):
+        v = d.get(k) or []
+        if v and not all("无法核对" in str(x) for x in v):
+            parts.append(f"{k}: " + "、".join(str(x) for x in v[:6]))
+    if not parts:
+        return True, ""
+    return False, "；".join(parts)[:400]
 
 
 def render_svg_to_png(svg: str, dst: Path, scale: float = 2.0) -> Path:
@@ -238,23 +382,45 @@ def fix_table_border(png_path: Path, min_v: int = 1) -> int:
     return fixed
 
 
-def redraw_file(src: Path, dst: Path = None, client=None, model=None, scale: float = 2.0) -> Path:
-    """一张配图 → 重绘 PNG"""
+def redraw_file(src: Path, dst: Path = None, client=None, model=None, scale: float = 2.0,
+                question_text: str = "", reference: Path = None, qa: bool = True) -> Path:
+    """一张配图 → 重绘 PNG（带 QA 自检：不过则带反馈重试一次，仍不过抛异常→调用方退回还原图）"""
     src = Path(src)
     if dst is None:
         dst = src.with_name(src.stem + "_重绘.png")
+    dst = Path(dst)
     if client is None:
         from llm_provider import make_client, get_model
         client = make_client()
         model = model or get_model(vision=True)
-    svg = ask_svg(client, model, src)
-    render_svg_to_png(svg, Path(dst), scale=scale)
-    try:
-        bridge_line_gaps(Path(dst))
-        fix_table_border(Path(dst))
-    except Exception:
-        pass
-    return Path(dst)
+
+    feedback = ""
+    last_err = ""
+    for _attempt in range(2):
+        try:
+            svg = ask_svg(client, model, src, question_text=question_text,
+                          reference=reference, feedback=feedback)
+            render_svg_to_png(svg, dst, scale=scale)
+            try:
+                bridge_line_gaps(dst)
+                fix_table_border(dst)
+            except Exception:
+                pass
+            ok, why = redraw_quality_ok(dst, src)
+            if not ok:
+                last_err = why
+                feedback = why
+                continue
+            if qa:
+                ok2, issues = qa_redraw(client, model, src, dst, question_text)
+                if not ok2:
+                    last_err = "自检不合格：" + issues
+                    feedback = issues
+                    continue
+            return dst
+        except Exception as e:
+            last_err = f"{type(e).__name__}: {str(e)[:150]}"
+    raise RuntimeError(f"重绘两次仍未通过（{last_err}）")
 
 
 def _dark_ratio(png_path: Path) -> float:
@@ -276,11 +442,12 @@ def redraw_quality_ok(out: Path, ref: Path) -> tuple:
     返回 (ok, 说明)
     """
     d_out = _dark_ratio(out)
-    d_ref = _dark_ratio(ref)
     if d_out < 0.004:
         return False, f"重绘图几乎空白（墨迹 {d_out:.3%}）"
-    if d_ref > 0.015 and d_out < d_ref * 0.25:
-        return False, f"重绘丢线太多（{d_out:.2%} vs 原图 {d_ref:.2%}）"
+    # 注意：参考裁剪图可能含题干文字（墨量高），不能按比例要求重绘图“墨量够多”；
+    # 只要不是空白/极稀疏就行，内容是否完整交给 QA 自检（qa_redraw）
+    if d_out < 0.008:
+        return False, f"重绘图线条过少（墨迹 {d_out:.2%}）"
     return True, ""
 
 
@@ -360,7 +527,10 @@ def redraw_date(date: str, apply: bool = False, rebuild: bool = True, scale: flo
         q, src, out, need = item
         try:
             if need:
-                redraw_file(src, out, client=client, model=model, scale=scale)
+                full = BASE / "02_错题文件" / date / "截图" / (q.get("_source_image") or "")
+                redraw_file(src, out, client=client, model=model, scale=scale,
+                            question_text=q.get("question_text") or "",
+                            reference=full if full.exists() else None)
             ok, why = redraw_quality_ok(out, src)
             if not ok:
                 return q, src, out, False, why

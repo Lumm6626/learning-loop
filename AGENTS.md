@@ -62,6 +62,10 @@ python scripts/record_grade.py --date <D> --json                  # 要结构化
   （识别时自动做，`_diagram_restored` 存还原版）；重绘不合格可 `diagram_redraw.py --date D --revert <片段>` 退回
 - 错题集版式：标题一行；选择/填空不留空行；计算/应用/解答留 5 行（`pipeline.question_kind` 判定）
 - 红框题的配图：按 `crop_diagram` 裁剪 `文档/插图/*.png`，重做卷会印
+- 配图裁剪（`pipeline.crop_question`）：截屏/整页模式**不外收不内收**，只外扩 + 「边缘有墨自动扩边(≤2 次)」
+  （内收会把图切残：正方体缺 1/3、线段图缺字母）；红框区域模式沿用比例边距
+- 重绘（`diagram_redraw.py`）：参考图=整题原截图+裁剪图，并带题干（数字/字母以题干为准）；
+  出图后 `qa_redraw` 自检（缺字母/数字错/多画→带反馈重试 1 次），仍不过则 `redraw_date` 判定失败 → 用还原图
 
 ## 定期（用户会说过段时间）= 重复错题
 

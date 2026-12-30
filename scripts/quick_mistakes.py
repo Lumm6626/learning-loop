@@ -359,8 +359,8 @@ SHOT_RETRY_HINT = (
     "严格只输出要求的 JSON，wrong_questions 数组至少有一项。")
 
 
-def _diagram_redraw(client, model, dgr: str, ill_dir: Path):
-    """配图：优先「参考原图重绘成 SVG」；画不了就退回试卷还原的裁剪图
+def _diagram_redraw(client, model, dgr: str, ill_dir: Path, question_text: str = ""):
+    """配图：优先「参考原图重绘成 SVG」；画不了/自检不过就退回试卷还原的裁剪图
 
     dgr = "插图/xxx_图.png"（已做过试卷还原的裁剪图）
     返回 (最终要用的图, 重绘图 or "")
@@ -370,7 +370,7 @@ def _diagram_redraw(client, model, dgr: str, ill_dir: Path):
         src = ill_dir.parent / dgr
         out = src.with_name(src.stem + "_重绘.png")
         if not out.exists():
-            DR.redraw_file(src, out, client=client, model=model)
+            DR.redraw_file(src, out, client=client, model=model, question_text=question_text)
         rel = f"插图/{out.name}"
         return rel, rel
     except Exception:
@@ -423,7 +423,8 @@ def analyze_shot(client, model, img: Path, date: str) -> list:
         if dgr:
             q["_diagram_image"] = dgr
             q["_diagram_restored"] = dgr
-            used, rd = _diagram_redraw(client, model, dgr, ill_dir)
+            used, rd = _diagram_redraw(client, model, dgr, ill_dir,
+                                       question_text=q.get("question_text") or "")
             q["_diagram_image"] = used
             if rd:
                 q["_diagram_redraw"] = rd
@@ -554,11 +555,12 @@ def analyze_image(client, model, img: Path, date: str = "") -> tuple:
                 q["_red_ratio"] = round(ratio, 3)
                 q["_red_check"] = "ok"
                 q["_shot_image"] = False
-                rel = PL.crop_question(rp, q, ill_dir, img.stem, ri * 100 + qi)
+                rel = PL.crop_question(rp, q, ill_dir, img.stem, ri * 100 + qi, mode="region")
                 if rel:
                     q["_crop_image"] = rel
                     q["_diagram_restored"] = rel
-                    used, rd = _diagram_redraw(client, model, rel, ill_dir)
+                    used, rd = _diagram_redraw(client, model, rel, ill_dir,
+                                               question_text=q.get("question_text") or "")
                     q["_diagram_image"] = used
                     if rd:
                         q["_diagram_redraw"] = rd

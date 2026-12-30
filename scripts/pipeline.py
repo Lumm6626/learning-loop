@@ -48,10 +48,9 @@ def _find_pandoc() -> str:
         str(home / "AppData/Local/Pandoc/pandoc.exe"),
         r"C:/Program Files/Pandoc/pandoc.exe",
     ]
-    # WinGet 装的 pandoc（~\AppData\Local\Microsoft\WinGet\Packages\...pandoc-*）
     try:
-        for p in (home / "AppData/Local/Microsoft/WinGet/Packages").glob("*Pandoc*/pandoc-*/pandoc.exe"):
-            cands.append(str(p))
+        for gp in (home / "AppData/Local/Microsoft/WinGet/Packages").glob("*Pandoc*/pandoc-*/pandoc.exe"):
+            cands.append(str(gp))
     except OSError:
         pass
     for c in cands:
@@ -537,13 +536,69 @@ def _crop_pads(x1: float, y1: float, x2: float, y2: float) -> dict:
     }
 
 
-def crop_question(src_img: Path, q: dict, out_dir: Path, tag: str, seq: int = 0) -> str:
+def _edge_ink(gray_img, box, band: float = 0.025):
+    """裁剪框四条边带上有没有墨迹（= 字/线被切断了）→ (top, bottom, left, right)"""
+    import numpy as np
+
+    W, H = gray_img.size
+    x1, y1, x2, y2 = box
+    px1, py1 = int(max(0, x1) * W), int(max(0, y1) * H)
+    px2, py2 = int(min(1, x2) * W), int(min(1, y2) * H)
+    if px2 - px1 < 10 or py2 - py1 < 10:
+        return (False, False, False, False)
+    a = np.asarray(gray_img.crop((px1, py1, px2, py2))).astype(int)
+    h, w = a.shape
+    bx, by = max(2, int(w * band)), max(2, int(h * band))
+    dark = a < 165
+    top = int(dark[:by, :].sum()) >= 4
+    bottom = int(dark[-by:, :].sum()) >= 4
+    left = int(dark[:, :bx].sum()) >= 4
+    right = int(dark[:, -bx:].sum()) >= 4
+    return (top, bottom, left, right)
+
+
+def _expand_box_to_fit(src_img: Path, box, max_iter: int = 4):
+    """裁剪框边缘压着墨迹（配图被切断）→ 往外扩，直到边上干净（最多 4 次）
+
+    保证配图的字母标注 / 线条不会被裁掉（第 10 题正方体被切 1/3、第 13 题缺字母就是这个原因）。
+    """
+    from PIL import Image
+
+    try:
+        gray = Image.open(src_img).convert("L")
+    except Exception:
+        return box
+    cx1, cy1, cx2, cy2 = box
+    for _ in range(max_iter):
+        top, bottom, left, right = _edge_ink(gray, (cx1, cy1, cx2, cy2))
+        if not (top or bottom or left or right):
+            break
+        w, h = cx2 - cx1, cy2 - cy1
+        moved = False
+        if left and cx1 > 0.005:
+            cx1 = max(0.0, cx1 - w * 0.06); moved = True
+        if right and cx2 < 0.995:
+            cx2 = min(1.0, cx2 + w * 0.06); moved = True
+        if top and cy1 > 0.005:
+            cy1 = max(0.0, cy1 - h * 0.10); moved = True
+        if bottom and cy2 < 0.995:
+            cy2 = min(1.0, cy2 + h * 0.10); moved = True
+        if not moved:
+            break
+    return (cx1, cy1, cx2, cy2)
+
+
+def crop_question(src_img: Path, q: dict, out_dir: Path, tag: str, seq: int = 0,
+                  mode: str = "shot") -> str:
     """裁剪本题配图：只裁图形本身（含尺寸标注/题号小字），不含题干文字
 
-    判据：AI 的 crop_diagram 坐标。坐标无效时宁可不出图，
-    也不要把整段题干塞进去（用户明确要求图就是图）。
+    判据：AI 的 crop_diagram 坐标。坐标无效时宁可不出图。
 
-    边距按框尺寸比例校准（见 CROP_PAD_RATIO），不是四边等量外扩。
+    mode（2026-12-29 新）：
+      shot   —— 从整张截图 / 整页上裁：**不外收不内收**（旧的「内收 12~14%」会把配图上下切掉，
+                第 10 题正方体被切 1/3、第 13 题被切掉字母就是这个原因）；
+                改为先外扩 3%/6%，再「边缘有墨自动扩边」直到边上干净，保证图完整。
+      region —— 从红框区域图上裁：沿用原来的比例边距（用户已按这套手工校准过）。
     """
     if not needs_figure(q):
         return ""
@@ -559,19 +614,33 @@ def crop_question(src_img: Path, q: dict, out_dir: Path, tag: str, seq: int = 0)
     from PIL import Image
     im = Image.open(src_img)
     W, H = im.size
-    pads = _crop_pads(x1, y1, x2, y2)
-    # 内收后不得小于原始框的 50%（安全红线：图必须完整包含图形）
-    min_w, min_h = (x2 - x1) * 0.5, (y2 - y1) * 0.5
-    cx1 = max(0.0, x1 - pads["l"])
-    cy1 = max(0.0, y1 - pads["t"])
-    cx2 = min(1.0, x2 + pads["r"])
-    cy2 = min(1.0, y2 + pads["b"])
-    if cx2 - cx1 < min_w:
-        mid = (cx1 + cx2) / 2
-        cx1, cx2 = max(0.0, mid - min_w / 2), min(1.0, mid + min_w / 2)
-    if cy2 - cy1 < min_h:
-        mid = (cy1 + cy2) / 2
-        cy1, cy2 = max(0.0, mid - min_h / 2), min(1.0, mid + min_h / 2)
+    if mode == "shot":
+        # 截图/整页：向外扩一点，再自动扩边到「边上没有墨迹」为止（保证配图完整）
+        bw, bh = x2 - x1, y2 - y1
+        cx1 = max(0.0, x1 - bw * 0.03)
+        cx2 = min(1.0, x2 + bw * 0.03)
+        cy1 = max(0.0, y1 - bh * 0.06)
+        cy2 = min(1.0, y2 + bh * 0.06)
+        cx1, cy1, cx2, cy2 = _expand_box_to_fit(src_img, (cx1, cy1, cx2, cy2), max_iter=2)
+        # 最后再留一点白边（重绘/排版都有呼吸感）
+        w2, h2 = cx2 - cx1, cy2 - cy1
+        cx1, cx2 = max(0.0, cx1 - w2 * 0.02), min(1.0, cx2 + w2 * 0.02)
+        cy1, cy2 = max(0.0, cy1 - h2 * 0.04), min(1.0, cy2 + h2 * 0.04)
+    else:
+        pads = _crop_pads(x1, y1, x2, y2)
+        # 内收后不得小于原始框的 50%（安全红线：图必须完整包含图形）
+        min_w, min_h = (x2 - x1) * 0.5, (y2 - y1) * 0.5
+        cx1 = max(0.0, x1 - pads["l"])
+        cy1 = max(0.0, y1 - pads["t"])
+        cx2 = min(1.0, x2 + pads["r"])
+        cy2 = min(1.0, y2 + pads["b"])
+        if cx2 - cx1 < min_w:
+            mid = (cx1 + cx2) / 2
+            cx1, cx2 = max(0.0, mid - min_w / 2), min(1.0, mid + min_w / 2)
+        if cy2 - cy1 < min_h:
+            mid = (cy1 + cy2) / 2
+            cy1, cy2 = max(0.0, mid - min_h / 2), min(1.0, mid + min_h / 2)
+        cx1, cy1, cx2, cy2 = _expand_box_to_fit(src_img, (cx1, cy1, cx2, cy2), max_iter=2)
     box = (cx1 * W, cy1 * H, cx2 * W, cy2 * H)
     piece = im.crop(tuple(int(v) for v in box))
     if piece.width < 60 or piece.height < 40:
